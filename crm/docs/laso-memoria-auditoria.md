@@ -126,3 +126,11 @@ Se completó la corrección pendiente: la propuesta SQL revoca TRUNCATE sobre la
 Suite completa: **402 pruebas pasadas, cero fallos**, comando `node --test tests/*.test.cjs tests/*.test.mjs tests/sql-aislado/*.test.mjs`. Incluye regresiones de agenda, clientes y rollback local. No se midió rendimiento productivo ni concurrencia multiconexión.
 
 Inspección real del 02/12: ambas tablas mantienen RLS y service_role todavía tiene TRUNCATE. El cambio está solo en desarrollo. El listado y la descarga de función informan whatsapp-interno v28 ACTIVE (antes se observaba v23); no fue desplegada por esta ejecución. No se acredita entrega WhatsApp ni recuperación del servicio. No se modificaron datos reales ni permisos productivos; no se enviaron mensajes ni se reintentó el despliegue anteriormente bloqueado. Requiere revisión por la vía autorizada antes de aplicar la propuesta.
+
+## Agregados vacíos antes de confirmar — 02/12/2026
+
+El parser aceptaba `Agregá a lista materiales: ;` como agregado con cero ítems, y el adaptador ofrecía confirmarlo aunque SQL lo rechaza. Ahora agregar exige al menos un ítem útil; el adaptador pide aclaración y descarta la propuesta. Se aplica también a correcciones breves y a sesiones antiguas recuperadas para confirmar. Crear una lista vacía continúa permitido.
+
+Tres regresiones nuevas cubren separadores sin contenido en texto/transcripción, sesión antigua y compatibilidad de creación vacía/agregado válido. Dos fallaban antes de la corrección. Suite completa **413 pruebas pasadas, cero fallos**, con `node --test tests/*.test.cjs tests/*.test.mjs tests/sql-aislado/*.test.mjs`. Evita una confirmación inútil en esos casos; no se midió ahorro productivo.
+
+Sin despliegue, mensajes ni modificaciones de datos reales. Receptor observado v28 ACTIVE el 02/12. El adaptador sigue aislado del receptor y CRM; falta confirmación transaccional y revisión autorizada de publicación.

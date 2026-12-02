@@ -15,6 +15,6 @@ export function interpretarLista(texto){
  else if((m=s.match(/^(?:marc[aá](?:r)?\s+(?:como\s+)?)?(comprado|pendiente|quitar|quit[aá]|sac[aá])\s+(?:el\s+)?(?:[ií]tem\s+)?(\d+)\s+(?:de\s+)?(?:la\s+)?lista\s+(.+)$/i))){accion=/^comprado$/i.test(m[1])?'comprado':/^pendiente$/i.test(m[1])?'pendiente':'quitar';indice=+m[2];nombre=m[3];}
  else return null;
  nombre=nombre.trim().replace(/^materiales\s+para\s+/i,'Materiales ');
- if(!nombre||nombre.length>120||items.length>40||items.some(x=>x.length>240)||!Number.isSafeInteger(pagina)||pagina<1||pagina>150||(indice!==null&&(!Number.isSafeInteger(indice)||indice<1||indice>150)))return {accion:'invalido'};
+ if((accion==='agregar'&&items.length===0)||!nombre||nombre.length>120||items.length>40||items.some(x=>x.length>240)||!Number.isSafeInteger(pagina)||pagina<1||pagina>150||(indice!==null&&(!Number.isSafeInteger(indice)||indice<1||indice>150)))return {accion:'invalido'};
  return {accion,nombre,clave:clave(nombre),items,indice,pagina};
 }

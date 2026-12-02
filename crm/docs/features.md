@@ -350,3 +350,8 @@ Función propuesta confirma texto exacto, compara orden original, verifica horar
 
 - Desarrollo: exige phone_number_id textual y omite timestamps objeto para preservar mensajes válidos del lote.
 - Dos regresiones nuevas; 405 pruebas locales pasadas. Sin despliegue; versión observada v28.
+
+## Laso: no confirmar agregados vacíos — 02/12/2026
+
+- Parser de memoria rechaza agregados sin ítems útiles antes de pedir confirmación; mantiene creación de listas vacías.
+- Tres regresiones nuevas, 413 pruebas locales pasadas. Sin despliegue ni integración nueva al CRM.

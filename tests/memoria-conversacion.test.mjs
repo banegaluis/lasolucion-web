@@ -109,3 +109,20 @@ test('corrección breve de agregado preserva nombre y acción con prefijo Laso',
  assert.equal(b.estado,'propuesta');assert.equal(b.sesion.propuesta.accion,'agregar');assert.equal(b.sesion.propuesta.nombre,a.sesion.propuesta.nombre);assert.equal(b.sesion.propuesta.clave,a.sesion.propuesta.clave);
  assert.deepEqual(b.sesion.propuesta.items,['2 codos']);assert.equal(confirmar(b.sesion).estado,'intencion_validada');
 });
+
+test('agregado sin ítems útiles no pide confirmación ni conserva propuesta previa',()=>{
+ for(const contenido of [';',',','; , ;'])for(const tipo of ['texto','transcripcion']){
+  const a=pedir('Agregá a lista materiales: caño');
+  for(const texto of [`Agregá a lista materiales: ${contenido}`,`Mejor: ${contenido}`]){
+   const r=pedir(texto,tipo,a.sesion);assert.equal(r.estado,'aclarar');assert.equal(r.sesion,null);assert.equal(r.intencion,undefined);
+  }
+ }
+});
+test('sesión antigua con agregado vacío se rechaza al confirmar',()=>{
+ const s=pedir('Agregá a lista materiales: caño').sesion;s.texto='Agregá a lista materiales: ;';s.propuesta.items=[];
+ assert.equal(confirmar(s).estado,'aclarar');
+});
+test('crear lista vacía y agregar un ítem siguen permitidos',()=>{
+ const a=pedir('Creá lista compras');assert.equal(a.estado,'propuesta');assert.deepEqual(a.sesion.propuesta.items,[]);assert.equal(confirmar(a.sesion).estado,'intencion_validada');
+ const b=pedir('Agregá a lista compras: ; caño ;');assert.equal(b.estado,'propuesta');assert.deepEqual(b.sesion.propuesta.items,['caño']);
+});
