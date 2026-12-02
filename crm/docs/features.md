@@ -368,3 +368,7 @@ El parser identifica los campos ausentes y la respuesta pregunta por ellos sin i
 ### Laso — continuidad de turnos (desarrollo, sin activar)
 
 Adaptador puro para reunir seis datos en mensajes separados, interpretar horas simples y corregir campos sin repetir los anteriores. Cada corrección invalida el código previo; confirmación exacta escrita, vencimiento de 15 minutos y aislamiento por acceso/versión. 434 pruebas locales aprobadas. Pendientes persistencia atómica, resolución inequívoca CRM y conexión al receptor. Detalle: [conversación de turnos](laso-turnos-conversacion.md).
+
+### Laso — unicidad de cliente y domicilio (desarrollo, sin despliegue)
+
+Preparar turnos exige una respuesta de búsqueda completa con conteo exacto: bloquea páginas truncadas o sin total antes de persistir la confirmación. Diez pruebas sintéticas nuevas; 444 pruebas locales aprobadas. No cambia reglas de coincidencia ni activa la conversación. Ver [resolución de identidad](laso-turnos-conversacion.md).

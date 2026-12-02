@@ -19,3 +19,11 @@ No se importó este adaptador desde el receptor ni se desplegó. Falta persisten
 Falta resolver cliente y domicilio contra el CRM sin ambigüedades y vincular sus IDs al resumen definitivo antes del guardado. La intención textual de este módulo no debe ejecutarse directamente como alta. El receptor deberá reautorizar, rechazar reintentos ya consumidos y comprobar transacciones/rollback en un entorno aislado. Las correcciones tras un resumen definitivo deben invalidar también la confirmación persistida, no sólo el objeto en memoria.
 
 No se modificaron conexión recuperada, credenciales, permisos Meta, envío, HMAC, número comercial ni datos de producción. La mejora sigue en desarrollo hasta validar esa integración. No se realizaron pruebas reales de WhatsApp ni Safari.
+
+## Resolución de identidad: resultados completos (02/12/2026)
+
+Se detectó que la preparación existente filtraba nombres sobre un máximo de 1000 clientes y alias sobre 100 domicilios sin comprobar si había filas omitidas. Una coincidencia dentro de una página no demuestra unicidad global.
+
+La lectura ahora solicita `Prefer: count=exact` y exige un `Content-Range` que pruebe que recibió todas las filas desde la primera. Rechaza páginas parciales, desplazadas, totales desconocidos y cabeceras ausentes antes de escribir la confirmación. Conserva comparación exacta normalizada y filtro de domicilio por cliente. No implementa búsquedas aproximadas. Si la colección supera el límite, bloquea de forma conservadora; queda pendiente una búsqueda normalizada en servidor para escalar sin leer toda la colección.
+
+Diez pruebas sintéticas verifican los IDs de la preparación válida, homónimos normalizados, alias duplicados, resultados parciales/ausentes y nombres incompletos. No llaman RPC de alta. Batería completa local: 444 pruebas aprobadas, cero fallos. No se modificó producción; la consulta con conteo aún debe validarse contra un entorno de integración autorizado antes de desplegar. Este cambio no conecta todavía la sesión conversacional al receptor.

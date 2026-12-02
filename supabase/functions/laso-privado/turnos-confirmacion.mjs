@@ -41,7 +41,19 @@ export async function gestionarTurno(c,m,p,rest){
   if(r?.estado==='registrado')return 'Turno registrado correctamente. Orden #'+r.numero+'. No envié mensajes al cliente.';
   return ({ocupado:'Ese horario está ocupado. Prepará otro turno.',vencido:'La confirmación venció. Prepará el turno nuevamente.',inexistente:'No encuentro ese código de confirmación.',cliente_invalido:'El cliente o domicilio ya no está disponible.',confirmacion_invalida:'La confirmación no es válida.'})[r?.estado]||'No pude registrar el turno.';
  }
- async function get(table,params){const r=await fetch(c.supabaseUrl+'/rest/v1/'+table+'?'+new URLSearchParams(params),{headers:{apikey:c.role,authorization:'Bearer '+c.role},redirect:'error',signal:AbortSignal.timeout(5000)});if(!r.ok)throw Error('read failed');return await r.json();}
+ async function get(table,params){
+  const r=await fetch(c.supabaseUrl+'/rest/v1/'+table+'?'+new URLSearchParams(params),{headers:{apikey:c.role,authorization:'Bearer '+c.role,prefer:'count=exact'},redirect:'error',signal:AbortSignal.timeout(5000)});
+  if(!r.ok)throw Error('read failed');
+  const filas=await r.json();
+  const rango=r.headers.get('content-range');
+  // Una página no demuestra unicidad: puede haber otro homónimo fuera del límite.
+  const completo=Array.isArray(filas)&&(
+   filas.length===0&&rango==='*/0'||
+   filas.length>0&&rango===`0-${filas.length-1}/${filas.length}`
+  );
+  if(!completo)throw Error('incomplete identity lookup');
+  return filas;
+ }
  const clientes=(await get('clientes',{select:'id,nombre_completo',activo:'eq.true',limit:'1000'})).filter(x=>norm(x.nombre_completo)===norm(p.cliente));
  if(clientes.length!==1)return 'No encontré un único cliente con ese nombre exacto. Verificá su ficha en el CRM.';
  const cliente=clientes[0];
