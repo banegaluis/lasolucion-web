@@ -47,3 +47,11 @@ Dos pruebas del handler con HMAC local comprueban un lote mixto con entradas/cam
 Producción sigue v23 ACTIVE. Cambio sin desplegar; no se modifican datos reales ni se envían mensajes. Continúan pendientes verificación de entrega en Meta y aprobación normal del despliegue bloqueado. No se alteran memoria, agenda ni CRM visual.
 
 Validación completa: **374 pruebas pasadas, cero fallos**, comando `node --test tests/*.test.cjs tests/*.test.mjs tests/sql-aislado/*.test.mjs`; incluye memoria, agenda y clientes. Sin prueba productiva de entrega ni medición de eficiencia.
+
+## Tipos de identificadores en lotes — 02/12/2026
+
+Se reprodujo un TypeError al recibir un identificador JSON con `toString: 0`. El extractor y el diagnóstico convertían campos arbitrarios a texto. Ahora el extractor exige from/id de tipo string, y los contadores de diagnóstico clasifican otros tipos como inválidos sin convertirlos. Los mensajes inválidos se omiten y el mensaje válido del mismo lote se procesa. No se modifican autorización, HMAC ni destino fijo.
+
+Una regresión del handler con firma local prueba from/id objeto y numérico, con un mensaje válido acompañante. Fallaba antes; suite completa **403 pruebas pasadas, cero fallos** con `node --test tests/*.test.cjs tests/*.test.mjs tests/sql-aislado/*.test.mjs`. Las dependencias de red están sustituidas. No se observó ese payload en producción ni se atribuye a él la incidencia de WhatsApp.
+
+Comparación de archivos descargados de v28 el 02/12: seis de ocho coinciden con los homónimos locales; index.js y core.mjs difieren. Por ello estas pruebas de rama no acreditan el comportamiento desplegado. Sin despliegue, mensajes ni datos reales modificados. La publicación sigue requiriendo revisión por la vía autorizada. No se midió mejora de rendimiento.

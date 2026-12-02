@@ -160,7 +160,7 @@ async function handler(req){
  const incoming=changes.filter(c=>c?.field==='messages');
  const matching=incoming.filter(x=>String(x?.value?.metadata?.phone_number_id||'')===c.phoneId);
  const rawMessages=matching.flatMap(x=>Array.isArray(x?.value?.messages)?x.value.messages:[]);
- console.info('LASO_DIAG '+JSON.stringify({objectOk:payload?.object==='whatsapp_business_account',entries:entries.length,changes:changes.length,messageFields:incoming.length,matchingPhone:matching.length,incoming:rawMessages.length,eligible:mensajes.length,invalidSender:rawMessages.filter(m=>!(/^[1-9][0-9]{7,14}$/).test(String(m?.from??'').trim())).length,invalidId:rawMessages.filter(m=>!(/^[A-Za-z0-9_.:+=\/-]{5,250}$/).test(String(m?.id??''))).length,textCount:rawMessages.filter(m=>m?.type==='text').length,audioCount:rawMessages.filter(m=>m?.type==='audio').length}));
+ console.info('LASO_DIAG '+JSON.stringify({objectOk:payload?.object==='whatsapp_business_account',entries:entries.length,changes:changes.length,messageFields:incoming.length,matchingPhone:matching.length,incoming:rawMessages.length,eligible:mensajes.length,invalidSender:rawMessages.filter(m=>typeof m?.from!=='string'||!(/^[1-9][0-9]{7,14}$/).test(String(m?.from??'').trim())).length,invalidId:rawMessages.filter(m=>typeof m?.id!=='string'||!(/^[A-Za-z0-9_.:+=\/-]{5,250}$/).test(String(m?.id??''))).length,textCount:rawMessages.filter(m=>m?.type==='text').length,audioCount:rawMessages.filter(m=>m?.type==='audio').length}));
  try{
    const resultado=await procesarMensajes(mensajes,{
      autorizar:(numero,permiso)=>autorizar(c,numero,permiso),

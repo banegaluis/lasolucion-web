@@ -340,3 +340,8 @@ Función propuesta confirma texto exacto, compara orden original, verifica horar
 - Propuesta SQL revoca TRUNCATE al servicio en ambas tablas de memoria; conserva permisos operativos existentes.
 - Regresión local bajo service_role y suite de 402 pruebas pasadas. Sin aplicación en producción ni cambios de interfaz.
 - Receptor observado ahora v28 ACTIVE; no implica recuperación de WhatsApp ni activación de memoria.
+
+## Laso: aislar identificadores inválidos — 02/12/2026
+
+- Receptor de desarrollo rechaza from/id de tipos no textuales sin interrumpir mensajes válidos del lote; diagnóstico evita coerción de objetos.
+- Regresión firmada local con cuatro variantes; 403 pruebas pasadas. No desplegado: receptor observado v28, con diferencias respecto de la rama.

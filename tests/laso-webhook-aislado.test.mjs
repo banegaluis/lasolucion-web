@@ -81,6 +81,16 @@ test('receptor completo con red sustituida y secretos exclusivamente locales',as
    reset();const r=await enviar({transformar:p=>({...p,entry:[null,{changes:[null,{},false]}]})});
    assert.equal(r.status,200);assert.equal(llamadas.length,0);assert.deepEqual(await r.json(),{ok:true,recibidos:0,omitidos:0});
   });
+  await t.test('identificadores con tipos inválidos se omiten sin perder el mensaje válido',async()=>{
+   for(const cambio of [{from:{toString:0}},{id:{toString:0}},{id:12345},{from:5493512143961}]){
+    reset();const r=await enviar({transformar:p=>{
+     const mensajes=p.entry[0].changes[0].value.messages;
+     mensajes.unshift({...mensajes[0],...cambio});return p;
+    }});
+    assert.equal(r.status,200);assert.equal(eventos.size,1);assert.equal(envios().length,1);
+    const datos=await r.json();assert.equal(datos.recibidos,1);
+   }
+  });
   await t.test('apagado por defecto impide consultas y respuestas',async()=>{
    reset();delete env.WHATSAPP_BOT_MODO;assert.equal((await enviar()).status,503);assert.equal(llamadas.length,0);
   });
