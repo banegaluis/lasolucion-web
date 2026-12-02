@@ -37,3 +37,18 @@ test('campos vacíos son faltantes y fechas inválidas siguen bloqueadas',()=>{
  assert.equal(pedidoTurno(mensaje().replace('mañana','31/02/2027'),now).tipo,'invalido');
  assert.equal(pedidoTurno(mensaje().replace('fin: 12:00','fin: 09:00'),now).tipo,'invalido');
 });
+
+test('campos repetidos nunca se resuelven eligiendo el último valor',async()=>{
+ for(const campo of campos){
+  for(const valor of [datos[campo],'Otro valor','']){
+   const p=pedidoTurno(mensaje()+'; '+campo+': '+valor,now);
+   assert.deepEqual(p,{tipo:'ambiguo',campo});
+   const respuesta=await gestionarTurno({}, {},p,sinEscritura);
+   assert.match(respuesta,/más de una vez/);assert.match(respuesta,/No preparé ni registré/);
+   assert.doesNotMatch(respuesta,/Persona Sintética|Taller de prueba|Otro valor/);
+  }
+ }
+});
+test('dirección repetida con tilde o mayúsculas también pide aclaración',()=>{
+ for(const campo of ['DIRECCIÓN','Dirección','direccion'])assert.deepEqual(pedidoTurno(mensaje()+'\n'+campo+': Otro domicilio',now),{tipo:'ambiguo',campo:'direccion'});
+});

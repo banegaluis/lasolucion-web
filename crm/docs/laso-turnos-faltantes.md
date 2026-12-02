@@ -17,3 +17,9 @@ Pruebas sintéticas: cada campo faltante; las 63 combinaciones incompletas; pedi
 Es un primer cambio acotado de diagnóstico: **no incorpora extracción natural ni persistencia entre mensajes**. No se desplegó. Producción permanece en v35. Tampoco se ejecutaron altas reales, mensajes WhatsApp, Safari o una prueba integral contra producción.
 
 Siguiente etapa: extracción conservadora y borrador de sesión autorizado, con correcciones que invaliden la confirmación anterior y consumo atómico del resumen exacto. Antes de desplegar se debe preparar y revisar el paquete contra la fuente v35 recuperada, manteniendo sus diferencias de receptor; no reemplazarlo ciegamente por la rama de desarrollo. El bloqueo anterior de memoria sigue sin eludirse.
+
+## Campos duplicados (02/12/2026)
+
+Se reprodujo que el parser estructurado elegía silenciosamente el último valor cuando un campo aparecía dos veces. Ahora devuelve `ambiguo` con el nombre del campo y pide reenviar un único valor antes de preparar o registrar. Se rechazan también repeticiones idénticas y vacías; una etiqueta vacía única continúa siendo un faltante. La respuesta no reproduce datos privados.
+
+Dos pruebas nuevas fallaron antes de la corrección y pasan después: recorren los seis campos con valores iguales, distintos y vacíos, y dirección con tildes/mayúsculas. La batería local completa aprobó 455 pruebas, cero fallos. Sin despliegue, consultas a clientes reales ni mensajes; v35 seguía ACTIVE al consultar metadatos. No se alteró la ruta de confirmación exacta.

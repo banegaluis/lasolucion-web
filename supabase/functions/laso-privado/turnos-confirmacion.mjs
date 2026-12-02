@@ -15,7 +15,14 @@ export function pedidoTurno(raw,now=new Date()){
  if(confirm)return {tipo:'confirmar',codigo:confirm[1].toLowerCase()};
  if(!/\b(?:agendame|agendar|anotame|registrame|programame|creame|cargame)\b/i.test(s.normalize('NFD').replace(/[\u0300-\u036f]/g,'')))return null;
  const fields=s.split(/[;\n]/).map(x=>x.trim());
- const vals={};for(const f of fields){const m=f.match(/^(?:.*?\b)?(cliente|direcci[oó]n|trabajo|fecha|inicio|fin)\s*:\s*(.+)$/i);if(m)vals[m[1].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()]=m[2].trim();}
+ const vals={};
+ for(const f of fields){
+  const m=f.match(/^(?:.*?\b)?(cliente|direcci[oó]n|trabajo|fecha|inicio|fin)\s*:\s*(.*)$/i);
+  if(!m)continue;
+  const campo=m[1].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  if(Object.hasOwn(vals,campo))return {tipo:'ambiguo',campo};
+  vals[campo]=m[2].trim();
+ }
  const faltantes=CAMPOS_TURNO.filter(campo=>!vals[campo]);
  if(faltantes.length)return {tipo:'faltantes',faltantes};
  const fecha=normalizarFechaTurno(vals.fecha,now);
@@ -32,6 +39,10 @@ export async function gestionarTurno(c,m,p,rest){
   const faltantes=CAMPOS_TURNO.filter(campo=>p.faltantes?.includes(campo));
   if(!faltantes.length)return ayuda;
   return 'Todavía no preparé ni registré el turno. Me falta precisar:\n'+faltantes.map(campo=>PREGUNTAS_TURNO[campo]).join('\n')+'\nPor ahora reenviá el pedido completo en un solo mensaje con Agendame; cliente: …; dirección: …; trabajo: …; fecha: …; inicio: …; fin: …. Todavía no puedo unir respuestas de mensajes separados. Después te mostraré el resumen para confirmar.';
+ }
+ if(p.tipo==='ambiguo'){
+  const campo=CAMPOS_TURNO.includes(p.campo)?(p.campo==='direccion'?'dirección':p.campo):'un dato';
+  return 'Indicás '+campo+' más de una vez. Reenviá el pedido completo con un solo valor por campo. No preparé ni registré el turno.';
  }
  if(p.tipo==='invalido')return ayuda;
  if(p.tipo==='confirmar'){
