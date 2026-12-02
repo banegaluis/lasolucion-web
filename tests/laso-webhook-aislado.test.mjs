@@ -127,6 +127,32 @@ test('receptor completo con red sustituida y secretos exclusivamente locales',as
    assert.match(envios()[0].payload.text.body,/escribí/);
    assert.equal(envios()[0].payload.to,'543512143961');
   });
+  const comoAudio=p=>{
+   const m=p.entry[0].changes[0].value.messages[0];m.type='audio';delete m.text;m.audio={id:'123456789'};return p;
+  };
+  const llamadasAudio=()=>llamadas.filter(x=>/lookaside\.fbsbx\.com|api\.groq\.com|v27\.0\/123456789/.test(x.url));
+  await t.test('audio ajeno o sin autorización no descarga ni transcribe',async()=>{
+   reset({transcripcion:'Hola'});await enviar({from:'5493510000000',transformar:comoAudio});assert.equal(llamadas.length,0);
+   for(const config of [{sinPermiso:true},{revocarEn:2}]){
+    reset({...config,transcripcion:'Hola'});await enviar({transformar:comoAudio});
+    assert.equal(llamadasAudio().length,0);assert.equal(envios().length,0);
+   }
+  });
+  await t.test('audio fuera de ventana no descarga ni transcribe',async()=>{
+   for(const edad of [86401,-120]){
+    reset({transcripcion:'Hola'});await enviar({transformar:p=>{
+     comoAudio(p);p.entry[0].changes[0].value.messages[0].timestamp=String(Math.floor(Date.now()/1000)-edad);return p;
+    }});
+    assert.equal(llamadasAudio().length,0);assert.equal(envios().length,0);
+   }
+  });
+  await t.test('audio duplicado reutiliza deduplicación sin repetir transcripción',async()=>{
+   reset({transcripcion:'CONFIRMAR abcdef12'});
+   await enviar({transformar:comoAudio});await enviar({transformar:comoAudio});
+   assert.equal(eventos.size,1);assert.equal(llamadasAudio().length,3);
+   assert.equal(llamadas.filter(x=>x.url==='https://api.groq.com/openai/v1/audio/transcriptions').length,1);
+   assert.equal(envios().length,1);
+  });
   await t.test('apagado por defecto impide consultas y respuestas',async()=>{
    reset();delete env.WHATSAPP_BOT_MODO;assert.equal((await enviar()).status,503);assert.equal(llamadas.length,0);
   });

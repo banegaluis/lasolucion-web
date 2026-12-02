@@ -71,3 +71,11 @@ Dos regresiones del handler completo cubren audio firmado que, tras pasar por me
 La prueba usa tres bytes inventados y una transcripción prefijada; no prueba reconocimiento de voz real. Todas las rutas de red son dobles locales con lista cerrada, sin llamadas a Meta/Groq. Se distingue la consulta de media del envío final para comprobar una única respuesta. No hay nuevos gastos ni mensajes reales.
 
 Validación completa: **407 pruebas pasadas, cero fallos**, comando `node --test tests/*.test.cjs tests/*.test.mjs tests/sql-aislado/*.test.mjs`. Receptor observado v28 ACTIVE. Sin cambios de código productivo, despliegue ni datos reales. Siguen pendientes memoria transaccional e integración CRM, prueba WhatsApp real y revisión autorizada del bloqueo de publicación.
+
+## Autorización y deduplicación antes de transcribir — 02/12/2026
+
+Tres regresiones adicionales del handler aislado comprueban que un audio de tercero, sin permiso o con permiso revocado antes de responder no inicia descarga ni transcripción. También se rechazan para respuesta audios de más de 24 horas o con fecha futura fuera de tolerancia. Un evento de audio repetido produce una sola consulta de media, descarga, transcripción y respuesta local. No cambia la funcionalidad: documenta controles existentes. El evento vencido puede guardarse para revisión según el flujo actual; la prueba no afirma rechazo del guardado.
+
+Suite completa: **410 pruebas pasadas, cero fallos**, comando `node --test tests/*.test.cjs tests/*.test.mjs tests/sql-aislado/*.test.mjs`. La medición local del duplicado es una transcripción frente a dos entregas del mismo evento; no representa ahorro económico ni latencia medidos en producción. No hay llamadas reales a Meta/Groq ni mensajes a usuarios.
+
+Receptor observado el 02/12: v28 ACTIVE. Sin despliegue, cambios de permisos ni datos reales. Continúan pendientes la revisión autorizada de publicación, confirmación transaccional de memoria y comprobación integral de WhatsApp.
