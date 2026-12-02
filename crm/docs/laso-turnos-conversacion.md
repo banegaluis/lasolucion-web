@@ -27,3 +27,9 @@ Se detectó que la preparación existente filtraba nombres sobre un máximo de 1
 La lectura ahora solicita `Prefer: count=exact` y exige un `Content-Range` que pruebe que recibió todas las filas desde la primera. Rechaza páginas parciales, desplazadas, totales desconocidos y cabeceras ausentes antes de escribir la confirmación. Conserva comparación exacta normalizada y filtro de domicilio por cliente. No implementa búsquedas aproximadas. Si la colección supera el límite, bloquea de forma conservadora; queda pendiente una búsqueda normalizada en servidor para escalar sin leer toda la colección.
 
 Diez pruebas sintéticas verifican los IDs de la preparación válida, homónimos normalizados, alias duplicados, resultados parciales/ausentes y nombres incompletos. No llaman RPC de alta. Batería completa local: 444 pruebas aprobadas, cero fallos. No se modificó producción; la consulta con conteo aún debe validarse contra un entorno de integración autorizado antes de desplegar. Este cambio no conecta todavía la sesión conversacional al receptor.
+
+## Inicio libre sin asignación implícita de cliente (02/12/2026)
+
+Se reprodujo en dos pruebas un error del adaptador en desarrollo: «Agendame mañana para otra visita» guardaba toda la frase posterior al verbo como cliente. Ahora una respuesta libre sólo completa el campo previamente preguntado, nunca el primer pedido. Un inicio no estructurado pide el nombre sin guardar datos inferidos. Los pedidos iniciales con etiquetas y las respuestas posteriores siguen funcionando. Reiniciar descarta también el código anterior.
+
+Las dos pruebas fallaron antes de la corrección y pasan después; incluyen texto, transcripción, inicio con tilde y continuación después de aclarar. Batería local completa: 446 aprobadas, cero fallos. Sin despliegue, datos reales ni mensajes. La extracción general de frases naturales y la persistencia atómica continúan pendientes; esto evita asignaciones incorrectas, no añade comprensión general.

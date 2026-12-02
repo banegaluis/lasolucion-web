@@ -61,7 +61,9 @@ export function conversarTurno({mensaje,operador,sesion=null,ahora=new Date()}){
  const base=nuevo?{}:sesion.campos;
  const pendiente=CAMPOS.find(c=>!base[c]);
  const entrada=nuevo?texto.replace(/^ag[eé]ndame\b[;,\s]*/i,''):texto.replace(/^mejor:\s*/i,'');
- const extra=entrada?cambios(entrada,pendiente):{};
+ // Una respuesta libre sólo completa el campo que ya preguntamos.
+ // El primer pedido no es una respuesta a la pregunta por el cliente.
+ const extra=entrada?cambios(entrada,nuevo?null:pendiente):{};
  // Una entrada ambigua invalida la confirmación, pero conserva sólo datos anteriores.
  const campos={...base,...(extra??{})};
  if(extra?.fecha){

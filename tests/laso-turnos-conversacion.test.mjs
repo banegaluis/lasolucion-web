@@ -66,3 +66,24 @@ test('nuevo pedido no hereda campos del anterior ni muta la sesión recibida',()
  assert.deepEqual(r.sesion.campos,{cliente:'Otro'});
  assert.deepEqual(p.sesion,anterior);
 });
+
+test('pedido inicial libre no se guarda entero como nombre del cliente',()=>{
+ for(const texto of ['Agendame mañana a las diez para revisar un equipo','Agéndame una visita para Persona Prueba','Agendame Persona Prueba']){
+  for(const tipo of ['texto','transcripcion']){
+   const r=enviar('',null,{mensaje:{tipo,texto,reenviado:false}});
+   assert.equal(r.estado,'aclarar');
+   assert.deepEqual(r.sesion.campos,{});
+   assert.match(r.mensaje,/Para qué cliente/);
+   assert.equal(r.sesion.codigo,undefined);
+   const sigue=enviar('Persona Prueba',r.sesion);
+   assert.equal(sigue.sesion.campos.cliente,'Persona Prueba');
+   assert.match(sigue.mensaje,/En qué domicilio/);
+  }
+ }
+});
+test('reiniciar con frase libre descarta los datos y el código anteriores',()=>{
+ const p=enviar(completo);
+ const r=enviar('Agendame mañana para otra visita',p.sesion);
+ assert.deepEqual(r.sesion.campos,{});assert.equal(r.sesion.codigo,undefined);
+ assert.equal(enviar('CONFIRMAR TURNO '+p.sesion.codigo,r.sesion).estado,'aclarar');
+});
