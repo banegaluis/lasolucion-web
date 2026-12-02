@@ -87,3 +87,33 @@ test('reiniciar con frase libre descarta los datos y el código anteriores',()=>
  assert.deepEqual(r.sesion.campos,{});assert.equal(r.sesion.codigo,undefined);
  assert.equal(enviar('CONFIRMAR TURNO '+p.sesion.codigo,r.sesion).estado,'aclarar');
 });
+
+test('cambiar cliente exige domicilio explícito y descarta la confirmación anterior',()=>{
+ for(const tipo of ['texto','transcripcion']){
+  const a=enviar(completo);
+  const b=enviar('',a.sesion,{mensaje:{tipo,reenviado:false,texto:'cliente: Otra Persona'}});
+  assert.equal(b.estado,'faltantes');assert.equal(b.sesion.campos.direccion,undefined);
+  assert.equal(b.sesion.campos.cliente,'Otra Persona');
+  for(const c of ['trabajo','fecha','inicio','fin'])assert.equal(b.sesion.campos[c],a.sesion.campos[c]);
+  assert.match(b.mensaje,/domicilio/);assert.equal(b.sesion.codigo,undefined);
+  assert.equal(enviar('CONFIRMAR TURNO '+a.sesion.codigo,b.sesion).estado,'aclarar');
+  const c=enviar('Otro Taller',b.sesion);
+  assert.equal(c.estado,'propuesta');assert.notEqual(c.sesion.codigo,a.sesion.codigo);
+  assert.match(c.mensaje,/Otra Persona/);assert.match(c.mensaje,/Otro Taller/);
+  assert.equal(a.sesion.campos.direccion,'Taller');
+ }
+});
+test('cliente y domicilio expresados juntos conservan sólo la dirección explícita',()=>{
+ const a=enviar(completo);
+ for(const texto of ['cliente: Otra Persona; direccion: Otro Taller','direccion: Otro Taller; cliente: Otra Persona']){
+  const b=enviar(texto,a.sesion);assert.equal(b.estado,'propuesta');
+  assert.equal(b.sesion.campos.direccion,'Otro Taller');assert.notEqual(b.sesion.codigo,a.sesion.codigo);
+ }
+});
+test('corregir trabajo o reiterar el mismo cliente no borra su domicilio',()=>{
+ const a=enviar(completo);
+ for(const texto of ['trabajo: Revisar otro equipo','cliente: Persona Prueba']){
+  const b=enviar(texto,a.sesion);assert.equal(b.estado,'propuesta');assert.equal(b.sesion.campos.direccion,'Taller');
+  assert.notEqual(b.sesion.codigo,a.sesion.codigo);
+ }
+});

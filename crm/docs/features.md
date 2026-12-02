@@ -380,3 +380,7 @@ Un pedido inicial libre ya no se guarda completo como nombre del cliente: pide a
 ### Laso — horarios hablados (desarrollo)
 
 El módulo de conversación interpreta horas con período explícito y fracciones «y media»/«y cuarto», conserva formato numérico y pide aclaración ante frases incompletas. Mantiene corrección con nuevo código y confirmación escrita. 450 pruebas locales aprobadas; sin activación en WhatsApp. Ver [conversación de turnos](laso-turnos-conversacion.md).
+
+### Laso — corrección de cliente sin heredar domicilio (desarrollo)
+
+Cambiar el cliente pide nuevamente su dirección, salvo que se indique explícitamente en el mismo mensaje. Conserva los otros datos e invalida la confirmación previa. Fallo reproducido y corregido; 453 pruebas locales aprobadas. Sin despliegue. Ver [conversación de turnos](laso-turnos-conversacion.md).

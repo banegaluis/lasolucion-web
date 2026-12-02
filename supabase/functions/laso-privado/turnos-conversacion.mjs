@@ -64,6 +64,8 @@ export function conversarTurno({mensaje,operador,sesion=null,ahora=new Date()}){
  const extra=entrada?cambios(entrada,nuevo?null:pendiente):{};
  // Una entrada ambigua invalida la confirmación, pero conserva sólo datos anteriores.
  const campos={...base,...(extra??{})};
+ // El domicilio depende del cliente: no trasladarlo implícitamente a otra ficha.
+ if(extra?.cliente&&extra.cliente!==base.cliente&&!Object.hasOwn(extra,'direccion'))delete campos.direccion;
  if(extra?.fecha){
   const fecha=normalizarFechaTurno(extra.fecha,ahora);
   if(fecha)campos.fecha=fecha;

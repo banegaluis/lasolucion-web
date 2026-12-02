@@ -39,3 +39,9 @@ Las dos pruebas fallaron antes de la corrección y pasan después; incluyen text
 El adaptador reutiliza `hora-conversacion.mjs` para entender «tres y media de la tarde» (15:30), «una y cuarto de la tarde» (13:15), horas de mañana/noche/madrugada y «doce del mediodía». Conserva la entrada numérica de 24 horas existente. No admite horas escritas en palabras sin período, alternativas ni instrucciones añadidas. Las doce de mañana/noche requieren aclaración con HH:MM para evitar interpretar mal el cambio de día. No calcula duración.
 
 Pruebas sintéticas cubren 7 expresiones aceptadas, 13 entradas rechazadas, 96 combinaciones de hora/minuto y una conversación con transcripción, corrección y rechazo de confirmación hablada. Batería completa local: 450 aprobadas, cero fallos. No se usó audio privado ni se llamó a transcripción externa: se prueban textos que produciría el transcriptor. Sin gastos ni despliegue; no está activo en WhatsApp.
+
+## Domicilio dependiente del cliente (02/12/2026)
+
+Se reprodujo un fallo del adaptador: corregir sólo el cliente conservaba el domicilio del anterior y generaba otro resumen confirmable. Ahora, cuando cambia el texto del cliente, se elimina la dirección heredada y se pregunta de nuevo. Si cliente y dirección se aportan explícitamente en el mismo mensaje, se conservan ambos para su posterior resolución inequívoca en el CRM. Repetir exactamente el mismo cliente o corregir otro campo no borra el domicilio. Cambios de grafía del nombre también piden domicilio, de forma conservadora.
+
+Tres pruebas nuevas cubren texto y transcripción, invalidación del código anterior, conservación de trabajo/fecha/horarios, ambos órdenes de los campos explícitos e inmutabilidad de la sesión recibida. La prueba principal falló antes del cambio. Resultado completo: 453 pruebas locales aprobadas, cero fallos. No se desplegó ni se accedió a clientes reales; sigue pendiente persistencia atómica e integración con el receptor.
