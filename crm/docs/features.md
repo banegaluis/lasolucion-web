@@ -364,3 +364,7 @@ Función propuesta confirma texto exacto, compara orden original, verifica horar
 ### Laso — preguntas concretas para turnos incompletos (02/12/2026, desarrollo)
 
 El parser identifica los campos ausentes y la respuesta pregunta por ellos sin inferir cliente, domicilio ni duración. Mantiene confirmación escrita y aclara que aún no reúne mensajes separados. Pruebas sintéticas de las 63 combinaciones incompletas; 426 pruebas locales aprobadas. Sin despliegue ni cambios de conexión. Detalle: [turnos y faltantes](laso-turnos-faltantes.md).
+
+### Laso — continuidad de turnos (desarrollo, sin activar)
+
+Adaptador puro para reunir seis datos en mensajes separados, interpretar horas simples y corregir campos sin repetir los anteriores. Cada corrección invalida el código previo; confirmación exacta escrita, vencimiento de 15 minutos y aislamiento por acceso/versión. 434 pruebas locales aprobadas. Pendientes persistencia atómica, resolución inequívoca CRM y conexión al receptor. Detalle: [conversación de turnos](laso-turnos-conversacion.md).

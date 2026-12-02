@@ -18,12 +18,8 @@ export function pedidoTurno(raw,now=new Date()){
  const vals={};for(const f of fields){const m=f.match(/^(?:.*?\b)?(cliente|direcci[oó]n|trabajo|fecha|inicio|fin)\s*:\s*(.+)$/i);if(m)vals[m[1].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()]=m[2].trim();}
  const faltantes=CAMPOS_TURNO.filter(campo=>!vals[campo]);
  if(faltantes.length)return {tipo:'faltantes',faltantes};
- let fecha=vals.fecha.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
- const local=fechaLocal(now).dia;
- if(fecha==='hoy')fecha=local;
- else if(fecha==='manana'){const d=new Date(local+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+1);fecha=d.toISOString().slice(0,10);}
- else {const d=fecha.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(d)fecha=d[3]+'-'+d[2]+'-'+d[1];}
- if(!/^\d{4}-\d{2}-\d{2}$/.test(fecha)||!Number.isFinite(Date.parse(fecha+'T00:00:00Z'))||new Date(fecha+'T00:00:00Z').toISOString().slice(0,10)!==fecha||fecha<local)return {tipo:'invalido'};
+ const fecha=normalizarFechaTurno(vals.fecha,now);
+ if(!fecha)return {tipo:'invalido'};
  const hora=s=>{const m=s.match(/^(\d{1,2}):(\d{2})$/);return m&&+m[1]<24&&+m[2]<60?m[1].padStart(2,'0')+':'+m[2]:null;};
  const inicio=hora(vals.inicio),fin=hora(vals.fin);
  if(!inicio||!fin||fin<=inicio||vals.trabajo.length<3||vals.trabajo.length>180||vals.cliente.length>150||vals.direccion.length>250)return {tipo:'invalido'};
@@ -54,4 +50,14 @@ export async function gestionarTurno(c,m,p,rest){
  const d=dirs[0];const codigo=crypto.randomUUID().replace(/-/g,'').slice(0,8);
  await rest(c,'laso_turnos_confirmacion',{evento_id:m.evento_id,acceso_id:m.acceso_id,perfil_id:m.perfil_id,version_acceso:m.version_acceso,cliente_id:cliente.id,direccion_id:d.id,titulo:p.titulo,fecha:p.fecha,inicio:p.inicio,fin:p.fin,codigo},'return=minimal');
  return 'Turno preparado (todavía no registrado):\nCliente: '+cliente.nombre_completo+'\nDirección: '+d.direccion_completa+'\nTrabajo: '+p.titulo+'\nFecha: '+p.fecha+'\nHorario: '+p.inicio+' a '+p.fin+'\nPara registrarlo y verificar disponibilidad, escribí exactamente:\nCONFIRMAR '+codigo+'\nVálido por 30 minutos.';
+}
+
+export function normalizarFechaTurno(valor,now=new Date()){
+ let fecha=valor.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ const local=fechaLocal(now).dia;
+ if(fecha==='hoy')fecha=local;
+ else if(fecha==='manana'){const d=new Date(local+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+1);fecha=d.toISOString().slice(0,10);}
+ else {const d=fecha.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(d)fecha=d[3]+'-'+d[2]+'-'+d[1];}
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(fecha)||!Number.isFinite(Date.parse(fecha+'T00:00:00Z'))||new Date(fecha+'T00:00:00Z').toISOString().slice(0,10)!==fecha||fecha<local)return null;
+ return fecha;
 }

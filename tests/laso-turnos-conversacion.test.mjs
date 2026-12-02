@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {conversarTurno} from '../supabase/functions/laso-privado/turnos-conversacion.mjs';
+const operador={acceso_id:'11111111-1111-4111-8111-111111111111',perfil_id:'22222222-2222-4222-8222-222222222222',version_acceso:1};
+const ahora=new Date('2026-12-02T18:00:00Z');
+const completo='Agendame; cliente: Persona Prueba; direccion: Taller; trabajo: Revisar equipo; fecha: mañana; inicio: 10:00; fin: 12:00';
+const enviar=(texto,sesion=null,extra={})=>conversarTurno({mensaje:{tipo:'texto',texto},operador,sesion,ahora,...extra});
+test('completa seis respuestas sin repetir el pedido y confirma sólo el resumen exacto',()=>{
+ let r=enviar('Agendame');
+ for(const texto of ['Persona Prueba','Taller','Revisar equipo','mañana','a las 10','a las 12'])r=enviar(texto,r.sesion);
+ assert.equal(r.estado,'propuesta');
+ assert.equal(r.sesion.campos.fecha,'2026-12-03');
+ assert.match(r.mensaje,/10:00 a 12:00/);
+ const ok=enviar('CONFIRMAR TURNO '+r.sesion.codigo,r.sesion);
+ assert.equal(ok.estado,'intencion_validada');
+ assert.equal(ok.sesion,null);
+ assert.match(ok.mensaje,/todavía no está registrado/);
+});
+test('corregir datos cambia código, preserva el resto y rechaza el código anterior',()=>{
+ const a=enviar(completo), b=enviar('Mejor: inicio: 11:00',a.sesion);
+ assert.equal(b.estado,'propuesta');assert.notEqual(a.sesion.codigo,b.sesion.codigo);
+ assert.equal(b.sesion.campos.cliente,a.sesion.campos.cliente);
+ assert.equal(enviar('CONFIRMAR TURNO '+a.sesion.codigo,b.sesion).estado,'aclarar');
+ assert.equal(enviar('CONFIRMAR TURNO '+b.sesion.codigo,b.sesion).estado,'intencion_validada');
+});
+test('fecha relativa queda anclada al mensaje que la aportó',()=>{
+ const a=enviar(completo,null,{ahora:new Date('2026-12-03T02:59:00Z')});
+ const b=enviar('inicio: 11:00',a.sesion,{ahora:new Date('2026-12-03T03:01:00Z')});
+ assert.equal(b.sesion.campos.fecha,'2026-12-03');
+});
+test('no extiende vencimiento y rechaza identidad o versión distinta',()=>{
+ const a=enviar(completo);
+ const b=enviar('inicio: 11:00',a.sesion,{ahora:new Date(+ahora+14*60000)});
+ assert.equal(a.sesion.creada,b.sesion.creada);
+ for(const extra of [{ahora:new Date(+ahora+15*60000)},{operador:{...operador,version_acceso:2}},{operador:{...operador,acceso_id:'33333333-3333-4333-8333-333333333333'}}]){
+  assert.equal(enviar('CONFIRMAR TURNO '+b.sesion.codigo,b.sesion,extra).sesion,null);
+ }
+});
+test('audio directo completa datos; audio reenviado y confirmación hablada se rechazan',()=>{
+ const base=enviar('Agendame').sesion;
+ const hablar=(texto,reenviado,sesion=base)=>enviar('',sesion,{mensaje:{tipo:'transcripcion',texto,reenviado}});
+ assert.equal(hablar('Persona Prueba',false).sesion.campos.cliente,'Persona Prueba');
+ for(const v of [true,undefined])assert.equal(hablar('Persona Prueba',v).sesion,null);
+ const p=enviar(completo);
+ assert.equal(hablar('CONFIRMAR TURNO '+p.sesion.codigo,false,p.sesion).estado,'aclarar');
+});
+test('ambigüedad, valores duplicados y horario inválido quitan confirmación pendiente',()=>{
+ const p=enviar(completo);
+ for(const texto of ['a las once','inicio: 11:00; inicio: 12:00','inicio: 22:00','fecha: 31/02/2027','inicio: 25:00']){
+  const r=enviar(texto,p.sesion);assert.equal(r.estado,'aclarar');assert.equal(r.sesion.codigo,undefined);
+  assert.notEqual(enviar('CONFIRMAR TURNO '+p.sesion.codigo,r.sesion).estado,'intencion_validada');
+ }
+});
+test('sesión alterada, confirmación ampliada y cancelación no generan intención',()=>{
+ const p=enviar(completo);
+ const alterada=structuredClone(p.sesion);alterada.campos.cliente='Otro';
+ assert.equal(enviar('CONFIRMAR TURNO '+p.sesion.codigo,alterada).sesion,null);
+ const resumen=structuredClone(p.sesion);resumen.resumen='Otro resumen';
+ assert.equal(enviar('CONFIRMAR TURNO '+p.sesion.codigo,resumen).estado,'aclarar');
+ assert.equal(enviar('CONFIRMAR TURNO '+p.sesion.codigo+' y algo más',p.sesion).estado,'aclarar');
+ assert.equal(enviar('cancelar',p.sesion).estado,'cancelado');
+});
+test('nuevo pedido no hereda campos del anterior ni muta la sesión recibida',()=>{
+ const p=enviar(completo), anterior=structuredClone(p.sesion);
+ const r=enviar('Agendame; cliente: Otro',p.sesion);
+ assert.deepEqual(r.sesion.campos,{cliente:'Otro'});
+ assert.deepEqual(p.sesion,anterior);
+});
