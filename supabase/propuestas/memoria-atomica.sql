@@ -62,3 +62,5 @@ end; $function$;
 -- No depender de los grants heredados al crear o reemplazar la función.
 REVOKE ALL ON FUNCTION public.laso_memoria(text,uuid,uuid,integer,text,text,text,text,jsonb,integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.laso_memoria(text,uuid,uuid,integer,text,text,text,text,jsonb,integer) TO service_role;
+-- El receptor no necesita vaciar tablas completas. No afecta SELECT/INSERT/UPDATE.
+REVOKE TRUNCATE ON TABLE public.laso_listas, public.laso_listas_historial FROM service_role;

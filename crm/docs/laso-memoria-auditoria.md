@@ -118,3 +118,11 @@ La corrección breve reconstruía el pedido desde el nombre ya normalizado y lo 
 Dos regresiones nuevas fallaban antes y pasan después. Incluyen nombre con `de`, normalización repetida de `materiales para`, prefijo `Laso:`, lista inicialmente vacía y agregado transcrito. Se verifica confirmación escrita del resultado. Suite completa: **401 pruebas pasadas, cero fallos**, ejecutando `node --test tests/*.test.cjs tests/*.test.mjs tests/sql-aislado/*.test.mjs`. No se midió eficiencia productiva.
 
 Cambio del adaptador aislado, no importado por el receptor productivo: sin escritura, despliegue ni envío de mensajes. Receptor observado v23 ACTIVE. Persistencia transaccional de sesión y confirmación vinculada siguen pendientes; no se afirma recuperación de WhatsApp ni integración CRM.
+
+## Retirar TRUNCATE del servicio — 02/12/2026
+
+Se completó la corrección pendiente: la propuesta SQL revoca TRUNCATE sobre laso_listas y laso_listas_historial a service_role. El receptor no necesita vaciar tablas completas. No se modifican los permisos SELECT/INSERT/UPDATE existentes. La regresión local concede previamente los permisos amplios, reaplica la propuesta, comprueba privilegios efectivos e intenta TRUNCATE bajo service_role: debe fallar con 42501. Antes del cambio la regresión fallaba. No elimina posibles permisos heredados de otros roles ni restringe al propietario; no acredita mínimo privilegio completo.
+
+Suite completa: **402 pruebas pasadas, cero fallos**, comando `node --test tests/*.test.cjs tests/*.test.mjs tests/sql-aislado/*.test.mjs`. Incluye regresiones de agenda, clientes y rollback local. No se midió rendimiento productivo ni concurrencia multiconexión.
+
+Inspección real del 02/12: ambas tablas mantienen RLS y service_role todavía tiene TRUNCATE. El cambio está solo en desarrollo. El listado y la descarga de función informan whatsapp-interno v28 ACTIVE (antes se observaba v23); no fue desplegada por esta ejecución. No se acredita entrega WhatsApp ni recuperación del servicio. No se modificaron datos reales ni permisos productivos; no se enviaron mensajes ni se reintentó el despliegue anteriormente bloqueado. Requiere revisión por la vía autorizada antes de aplicar la propuesta.

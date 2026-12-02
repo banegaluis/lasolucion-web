@@ -27,6 +27,18 @@ for(const corregida of [false,true]) test(`memoria ${corregida?'propuesta':'desp
     }
    }
   });
+  if(corregida)await t.test('service_role no puede truncar memoria y conserva permisos operativos',async()=>{
+   await db.exec('grant select,insert,update,truncate on laso_listas to service_role; grant select,insert,truncate on laso_listas_historial to service_role');
+   await db.exec(await readFile(new URL('../../supabase/propuestas/memoria-atomica.sql',import.meta.url),'utf8'));
+   for(const tabla of ['laso_listas','laso_listas_historial']){
+    const permisos=(await db.query("select has_table_privilege('service_role',$1,'TRUNCATE') truncar,has_table_privilege('service_role',$1,'SELECT') leer,has_table_privilege('service_role',$1,'INSERT') insertar",[tabla])).rows[0];
+    assert.deepEqual(permisos,{truncar:false,leer:true,insertar:true});
+   }
+   assert.equal((await db.query("select has_table_privilege('service_role','laso_listas','UPDATE') ok")).rows[0].ok,true);
+   await db.exec('set role service_role');
+   try{await assert.rejects(()=>db.exec('truncate laso_listas_historial,laso_listas'),e=>e.code==='42501');}
+   finally{await db.exec('reset role');}
+  });
   async function preparar(){
    await db.exec('truncate laso_listas_historial,laso_listas,bot_borradores,bot_accesos,perfiles cascade');
    await db.query("insert into perfiles values($1,true,'activo','admin')",[perfil]);

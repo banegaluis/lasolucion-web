@@ -334,3 +334,9 @@ Función propuesta confirma texto exacto, compara orden original, verifica horar
 
 - Corrección breve de listas conserva el encabezado original y evita renombrar por normalización repetida. Mantiene confirmación escrita, código renovado y vencimiento original.
 - Dos regresiones nuevas; 401 pruebas locales pasadas. Adaptador aún aislado, sin despliegue ni cambios visuales.
+
+## Laso: retirar vaciado completo de memoria — 02/12/2026
+
+- Propuesta SQL revoca TRUNCATE al servicio en ambas tablas de memoria; conserva permisos operativos existentes.
+- Regresión local bajo service_role y suite de 402 pruebas pasadas. Sin aplicación en producción ni cambios de interfaz.
+- Receptor observado ahora v28 ACTIVE; no implica recuperación de WhatsApp ni activación de memoria.
