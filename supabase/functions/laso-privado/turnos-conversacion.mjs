@@ -1,7 +1,8 @@
+import {interpretarHoraConversacion} from './hora-conversacion.mjs';
 import {pedidoTurno,normalizarFechaTurno} from './turnos-confirmacion.mjs';
 
 const CAMPOS=['cliente','direccion','trabajo','fecha','inicio','fin'];
-const PREGUNTAS={cliente:'¿Para qué cliente? Decime el nombre completo registrado.',direccion:'¿En qué domicilio? Decime el alias o la dirección exacta registrada.',trabajo:'¿Qué trabajo hay que hacer?',fecha:'¿Qué día? Podés decir hoy, mañana o DD/MM/AAAA.',inicio:'¿A qué hora empieza? Por ejemplo, a las 10:30.',fin:'¿A qué hora termina? No voy a suponer la duración.'};
+const PREGUNTAS={cliente:'¿Para qué cliente? Decime el nombre completo registrado.',direccion:'¿En qué domicilio? Decime el alias o la dirección exacta registrada.',trabajo:'¿Qué trabajo hay que hacer?',fecha:'¿Qué día? Podés decir hoy, mañana o DD/MM/AAAA.',inicio:'¿A qué hora empieza? Decime HH:MM o, por ejemplo, tres y media de la tarde.',fin:'¿A qué hora termina? Decime HH:MM o la hora con mañana/tarde/noche. No voy a suponer la duración.'};
 const TTL=15*60*1000;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const identidad=o=>o&&uuid.test(o.acceso_id)&&uuid.test(o.perfil_id)&&Number.isSafeInteger(o.version_acceso)&&o.version_acceso>0;
@@ -13,10 +14,7 @@ const seguro=s=>typeof s==='string'&&s.length>0&&s.length<=250&&!/[;\n\r\u0000-\
 const normalizar=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function valor(campo,texto){
  if(!seguro(texto))return null;
- if(campo==='inicio'||campo==='fin'){
-  const m=texto.match(/^(?:a las?\s+)?(\d{1,2})(?::(\d{2}))?(?:\s*(?:h|hs|horas))?$/i);
-  return m&&+m[1]<24&&+(m[2]??0)<60?m[1].padStart(2,'0')+':'+(m[2]??'00'):null;
- }
+ if(campo==='inicio'||campo==='fin')return interpretarHoraConversacion(texto);
  if(campo==='fecha'&&!/^(?:hoy|manana|\d{2}\/\d{2}\/\d{4}|\d{4}-\d{2}-\d{2})$/.test(normalizar(texto)))return null;
  if(campo==='cliente'&&texto.length>150||campo==='trabajo'&&(texto.length<3||texto.length>180))return null;
  return texto;

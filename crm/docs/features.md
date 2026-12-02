@@ -376,3 +376,7 @@ Preparar turnos exige una respuesta de búsqueda completa con conteo exacto: blo
 ### Laso — inicio de conversación sin cliente inferido (desarrollo)
 
 Un pedido inicial libre ya no se guarda completo como nombre del cliente: pide aclaración y admite la respuesta posterior. Conserva inicio estructurado e invalida el código al reiniciar. Dos regresiones reproducidas y corregidas; 446 pruebas locales aprobadas. Sin activar en WhatsApp. Detalle: [conversación de turnos](laso-turnos-conversacion.md).
+
+### Laso — horarios hablados (desarrollo)
+
+El módulo de conversación interpreta horas con período explícito y fracciones «y media»/«y cuarto», conserva formato numérico y pide aclaración ante frases incompletas. Mantiene corrección con nuevo código y confirmación escrita. 450 pruebas locales aprobadas; sin activación en WhatsApp. Ver [conversación de turnos](laso-turnos-conversacion.md).

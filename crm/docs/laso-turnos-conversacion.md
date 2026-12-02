@@ -33,3 +33,9 @@ Diez pruebas sintéticas verifican los IDs de la preparación válida, homónimo
 Se reprodujo en dos pruebas un error del adaptador en desarrollo: «Agendame mañana para otra visita» guardaba toda la frase posterior al verbo como cliente. Ahora una respuesta libre sólo completa el campo previamente preguntado, nunca el primer pedido. Un inicio no estructurado pide el nombre sin guardar datos inferidos. Los pedidos iniciales con etiquetas y las respuestas posteriores siguen funcionando. Reiniciar descarta también el código anterior.
 
 Las dos pruebas fallaron antes de la corrección y pasan después; incluyen texto, transcripción, inicio con tilde y continuación después de aclarar. Batería local completa: 446 aprobadas, cero fallos. Sin despliegue, datos reales ni mensajes. La extracción general de frases naturales y la persistencia atómica continúan pendientes; esto evita asignaciones incorrectas, no añade comprensión general.
+
+## Horas habladas con período explícito (02/12/2026)
+
+El adaptador reutiliza `hora-conversacion.mjs` para entender «tres y media de la tarde» (15:30), «una y cuarto de la tarde» (13:15), horas de mañana/noche/madrugada y «doce del mediodía». Conserva la entrada numérica de 24 horas existente. No admite horas escritas en palabras sin período, alternativas ni instrucciones añadidas. Las doce de mañana/noche requieren aclaración con HH:MM para evitar interpretar mal el cambio de día. No calcula duración.
+
+Pruebas sintéticas cubren 7 expresiones aceptadas, 13 entradas rechazadas, 96 combinaciones de hora/minuto y una conversación con transcripción, corrección y rechazo de confirmación hablada. Batería completa local: 450 aprobadas, cero fallos. No se usó audio privado ni se llamó a transcripción externa: se prueban textos que produciría el transcriptor. Sin gastos ni despliegue; no está activo en WhatsApp.
