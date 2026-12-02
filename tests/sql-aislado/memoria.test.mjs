@@ -99,6 +99,20 @@ for(const corregida of [false,true]) test(`memoria ${corregida?'propuesta':'desp
    assert.equal((await db.query('select jsonb_array_length(items) n from laso_listas')).rows[0].n,2);
    assert.equal((await db.query('select count(*)::int n from laso_listas_historial')).rows[0].n,1);
   });
+  await t.test('límite 150 no deja agregado parcial ni consume evento rechazado',async()=>{
+   await preparar();await crear();
+   const items=Array.from({length:149},(_,i)=>({texto:`material local ${i}`,estado:'pendiente'}));
+   await db.query('update laso_listas set items=$1::jsonb',[JSON.stringify(items)]);
+   const antes=(await db.query('select * from laso_listas')).rows;
+   const historial=(await db.query('select * from laso_listas_historial order by evento_id')).rows;
+   assert.deepEqual(await llamar('agregar','Agregá a lista materiales: codo; caño'),{error:'limite'});
+   assert.deepEqual((await db.query('select * from laso_listas')).rows,antes);
+   assert.deepEqual((await db.query('select * from laso_listas_historial order by evento_id')).rows,historial);
+   const valido=await llamar('agregar','Agregá a lista materiales: codo');
+   assert.equal(valido.items.length,150);assert.deepEqual(valido.items.slice(0,149),items);
+   assert.equal((await llamar('agregar','Agregá a lista materiales: codo')).error,'evento_repetido');
+   assert.equal((await db.query('select count(*)::int n from laso_listas_historial')).rows[0].n,2);
+  });
   await t.test('fallo de historial revierte creación completa y permite reintento',async()=>{
    await preparar();await db.exec("alter table laso_listas_historial add constraint fallo_local check(evento_id<>'crear')");
    try{await assert.rejects(crear,e=>e.code==='23514');}finally{await db.exec('alter table laso_listas_historial drop constraint fallo_local');}

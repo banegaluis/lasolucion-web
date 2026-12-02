@@ -134,3 +134,11 @@ El parser aceptaba `Agregá a lista materiales: ;` como agregado con cero ítems
 Tres regresiones nuevas cubren separadores sin contenido en texto/transcripción, sesión antigua y compatibilidad de creación vacía/agregado válido. Dos fallaban antes de la corrección. Suite completa **413 pruebas pasadas, cero fallos**, con `node --test tests/*.test.cjs tests/*.test.mjs tests/sql-aislado/*.test.mjs`. Evita una confirmación inútil en esos casos; no se midió ahorro productivo.
 
 Sin despliegue, mensajes ni modificaciones de datos reales. Receptor observado v28 ACTIVE el 02/12. El adaptador sigue aislado del receptor y CRM; falta confirmación transaccional y revisión autorizada de publicación.
+
+## Límite total y reintento — 02/12/2026
+
+Se agregaron dos regresiones (snapshot y propuesta) sobre una lista local con 149 ítems. Agregar dos devuelve limite sin cambiar filas completas, fechas ni historial. Reintentar el mismo evento con un ítem llega a 150 conservando los 149 anteriores; repetirlo después devuelve evento_repetido. No se modifica la función: el comportamiento ya estaba implementado. Que un evento fallido permita contenido corregido no sustituye confirmar ese nuevo contenido antes de una escritura real.
+
+Validación específica ejecutada: **40 pruebas de memoria pasadas, cero fallos**, comando `node --test tests/sql-aislado/memoria.test.mjs`. La suite global no se repitió para este cambio exclusivo de pruebas/documentación; su último resultado fue 413 antes de añadir estos dos casos. No se afirma concurrencia multiconexión ni mejora de latencia.
+
+Receptor observado v28 ACTIVE. Sin despliegue, mensajes ni cambios reales. Siguen pendientes confirmación ligada al contenido, consumo transaccional de sesión e integración CRM, con revisión autorizada antes de publicar.
