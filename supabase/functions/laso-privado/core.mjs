@@ -16,10 +16,11 @@ export function extraerMensajes(payload,phoneId){
   for(const change of Array.isArray(entry?.changes)?entry.changes:[]){
    if(change?.field!=='messages')continue;
    const valor=change.value;
-   if(String(valor?.metadata?.phone_number_id||'')!==String(phoneId))continue;
+   if(typeof valor?.metadata?.phone_number_id!=='string'||valor.metadata.phone_number_id!==phoneId)continue;
    for(const m of Array.isArray(valor.messages)?valor.messages:[]){
     // Identificadores del webhook deben ser texto, sin coerción de objetos o números.
     if(typeof m?.from!=='string'||typeof m?.id!=='string')continue;
+    if(m.timestamp!==null&&typeof m.timestamp==='object')continue;
     const numero=remitenteE164(m?.from);
     if(!numero||!ID.test(String(m?.id||'')))continue;
     if(m.type==='text'){

@@ -91,6 +91,24 @@ test('receptor completo con red sustituida y secretos exclusivamente locales',as
     const datos=await r.json();assert.equal(datos.recibidos,1);
    }
   });
+  await t.test('metadatos de teléfono mal formados no interrumpen cambios válidos',async()=>{
+   for(const phone of [{toString:0},1431267843408523,null,[]]){
+    reset();const r=await enviar({transformar:p=>{
+     const cambios=p.entry[0].changes;const invalido=structuredClone(cambios[0]);
+     invalido.value.metadata.phone_number_id=phone;cambios.unshift(invalido);return p;
+    }});
+    assert.equal(r.status,200);assert.equal((await r.json()).recibidos,1);assert.equal(envios().length,1);
+   }
+  });
+  await t.test('timestamp objeto no interrumpe texto o audio válido acompañante',async()=>{
+   for(const type of ['text','audio']){
+    reset();const r=await enviar({transformar:p=>{
+     const mensajes=p.entry[0].changes[0].value.messages;
+     mensajes.unshift({...mensajes[0],type,audio:{id:'media.local.123'},timestamp:{toString:0}});return p;
+    }});
+    assert.equal(r.status,200);assert.equal((await r.json()).recibidos,1);assert.equal(eventos.size,1);assert.equal(envios().length,1);
+   }
+  });
   await t.test('apagado por defecto impide consultas y respuestas',async()=>{
    reset();delete env.WHATSAPP_BOT_MODO;assert.equal((await enviar()).status,503);assert.equal(llamadas.length,0);
   });

@@ -55,3 +55,11 @@ Se reprodujo un TypeError al recibir un identificador JSON con `toString: 0`. El
 Una regresión del handler con firma local prueba from/id objeto y numérico, con un mensaje válido acompañante. Fallaba antes; suite completa **403 pruebas pasadas, cero fallos** con `node --test tests/*.test.cjs tests/*.test.mjs tests/sql-aislado/*.test.mjs`. Las dependencias de red están sustituidas. No se observó ese payload en producción ni se atribuye a él la incidencia de WhatsApp.
 
 Comparación de archivos descargados de v28 el 02/12: seis de ocho coinciden con los homónimos locales; index.js y core.mjs difieren. Por ello estas pruebas de rama no acreditan el comportamiento desplegado. Sin despliegue, mensajes ni datos reales modificados. La publicación sigue requiriendo revisión por la vía autorizada. No se midió mejora de rendimiento.
+
+## Metadatos de teléfono y fecha mal formados — 02/12/2026
+
+Se extendió la revisión de coerciones: phone_number_id ahora debe ser string y coincidir exactamente con la configuración, tanto al extraer mensajes como en el diagnóstico. Timestamp de tipo objeto (incluye arrays) se omite antes de convertirlo a número; se conserva el tratamiento previo de valores primitivos y el control de antigüedad existente. Un objeto JSON con toString no invocable podía lanzar TypeError antes del procesamiento del lote. No se observó este contenido en producción.
+
+Dos regresiones nuevas, que fallaban antes, cubren cuatro variantes de metadata y timestamp objeto en texto/audio inválidos acompañados por un saludo válido. Verifican una sola recepción y respuesta local. Suite completa **405 pruebas pasadas, cero fallos**, con `node --test tests/*.test.cjs tests/*.test.mjs tests/sql-aislado/*.test.mjs`. No contactan Meta ni validan runtime Deno real.
+
+Receptor observado v28 ACTIVE. Sin despliegue ni mensajes reales; corrección solo en rama. No altera HMAC, autorización, destino fijo, datos CRM ni interfaz. La recuperación de WhatsApp permanece sin acreditar; la publicación sigue pendiente de revisión autorizada.

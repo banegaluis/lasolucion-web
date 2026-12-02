@@ -345,3 +345,8 @@ Función propuesta confirma texto exacto, compara orden original, verifica horar
 
 - Receptor de desarrollo rechaza from/id de tipos no textuales sin interrumpir mensajes válidos del lote; diagnóstico evita coerción de objetos.
 - Regresión firmada local con cuatro variantes; 403 pruebas pasadas. No desplegado: receptor observado v28, con diferencias respecto de la rama.
+
+## Laso: tolerancia a metadatos mal formados — 02/12/2026
+
+- Desarrollo: exige phone_number_id textual y omite timestamps objeto para preservar mensajes válidos del lote.
+- Dos regresiones nuevas; 405 pruebas locales pasadas. Sin despliegue; versión observada v28.
