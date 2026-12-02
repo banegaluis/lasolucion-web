@@ -355,3 +355,8 @@ Función propuesta confirma texto exacto, compara orden original, verifica horar
 
 - Parser de memoria rechaza agregados sin ítems útiles antes de pedir confirmación; mantiene creación de listas vacías.
 - Tres regresiones nuevas, 413 pruebas locales pasadas. Sin despliegue ni integración nueva al CRM.
+
+## Laso: rechazo explícito de acciones inválidas — 02/12/2026
+
+- Propuesta SQL rechaza acción nula/desconocida antes de bloquear, conservando validación previa de acceso y evento.
+- Regresión con y sin lista, sin cambios parciales y con reintento válido; 416 pruebas locales pasadas. No desplegado.

@@ -9,6 +9,8 @@ declare l public.laso_listas%rowtype; anterior jsonb; nuevo jsonb; respuesta jso
 begin
  if p_numero is distinct from '+5493512143961' or not exists(select 1 from public.bot_autorizar(p_numero,'agenda.registrar',p_version) a join public.perfiles p on p.id=a.perfil_id where a.acceso_id=p_acceso and a.perfil_id=p_perfil and p.rol='admin') then raise exception 'No autorizado'; end if;
  if not exists(select 1 from public.bot_borradores b where b.evento_id=p_evento and b.perfil_id=p_perfil and b.acceso_id=p_acceso and b.version_acceso=p_version and b.numero=p_numero) then raise exception 'Evento no autorizado'; end if;
+ -- NULL no satisface NOT IN: rechazarlo explícitamente antes de tomar bloqueos.
+ if p_accion is null or p_accion not in ('listar','ver','crear','agregar','comprado','pendiente','quitar') then raise exception 'Accion invalida' using errcode='22023'; end if;
  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_perfil::text,0));
  -- Revalidar tras una posible espera; no reutilizar la autorización anterior.
  if p_numero is distinct from '+5493512143961' or not exists(select 1 from public.bot_autorizar(p_numero,'agenda.registrar',p_version) a join public.perfiles p on p.id=a.perfil_id where a.acceso_id=p_acceso and a.perfil_id=p_perfil and p.rol='admin') then raise exception 'No autorizado'; end if;
@@ -27,7 +29,6 @@ begin
   return jsonb_build_object('nombre',l.nombre,'items',l.items);
  end if;
  if exists(select 1 from public.laso_listas_historial where evento_id=p_evento) then return jsonb_build_object('error','evento_repetido'); end if;
- if p_accion not in ('crear','agregar','comprado','pendiente','quitar') then raise exception 'Accion invalida'; end if;
  if p_accion in ('crear','agregar') then
   if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items)>40 or (p_accion='agregar' and jsonb_array_length(p_items)=0) then raise exception 'Items invalidos'; end if;
   for i in select value from jsonb_array_elements(p_items) loop

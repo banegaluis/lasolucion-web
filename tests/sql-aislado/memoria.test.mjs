@@ -72,6 +72,19 @@ for(const corregida of [false,true]) test(`memoria ${corregida?'propuesta':'desp
    await db.exec("update perfiles set activo=true; update bot_accesos set version=1");
    if(corregida)assert.equal((await crear()).items.length,2);
   });
+  if(corregida)await t.test('acción nula o desconocida se rechaza sin cambios ni consumo de evento',async()=>{
+   for(const existe of [false,true]){
+    await preparar();if(existe)await crear();
+    const antes=(await db.query('select * from laso_listas')).rows;
+    const historial=(await db.query('select * from laso_listas_historial order by evento_id')).rows;
+    for(const accion of [null,'','borrar_todo'])await assert.rejects(()=>db.query(
+     "select public.laso_memoria('+5493512143961',$1,$2,1,'agregar',$3,'materiales','materiales','[]'::jsonb,1)",[id,perfil,accion]),e=>e.code==='22023'&&/Accion invalida/.test(e.message));
+    assert.deepEqual((await db.query('select * from laso_listas')).rows,antes);
+    assert.deepEqual((await db.query('select * from laso_listas_historial order by evento_id')).rows,historial);
+    const comando=existe?'Agregá a lista materiales: codo':'Creá lista materiales: codo';
+    assert.equal((await llamar('agregar',comando)).items.length,existe?3:1);
+   }
+  });
   await t.test('parser a SQL conserva items y evita duplicar evento',async()=>{
    await preparar();assert.equal((await crear()).items.length,2);
    assert.deepEqual(await llamar('agregar','Agregá a lista materiales: 3 uniones'),{nombre:'materiales',items:[{texto:'2 codos',estado:'pendiente'},{texto:'1 caño',estado:'pendiente'},{texto:'3 uniones',estado:'pendiente'}]});

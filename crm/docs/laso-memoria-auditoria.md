@@ -142,3 +142,11 @@ Se agregaron dos regresiones (snapshot y propuesta) sobre una lista local con 14
 Validación específica ejecutada: **40 pruebas de memoria pasadas, cero fallos**, comando `node --test tests/sql-aislado/memoria.test.mjs`. La suite global no se repitió para este cambio exclusivo de pruebas/documentación; su último resultado fue 413 antes de añadir estos dos casos. No se afirma concurrencia multiconexión ni mejora de latencia.
 
 Receptor observado v28 ACTIVE. Sin despliegue, mensajes ni cambios reales. Siguen pendientes confirmación ligada al contenido, consumo transaccional de sesión e integración CRM, con revisión autorizada antes de publicar.
+
+## Acción inválida explícita antes de bloquear — 02/12/2026
+
+La propuesta SQL ahora rechaza p_accion NULL, vacío o fuera de la lista permitida con SQLSTATE 22023, después de validar acceso/evento y antes del advisory lock. La condición anterior NOT IN no rechaza NULL: para lista ausente devolvía no_existe y para otros casos dependía de validaciones posteriores. No se afirma una escritura indebida observada. Se conserva listar/ver y las cinco acciones de escritura.
+
+Una regresión nueva cubre tres entradas inválidas con y sin lista existente; compara listas e historial completos y comprueba reintento válido con el evento que no se consumió. Fallaba antes de la corrección. Suite completa **416 pruebas pasadas, cero fallos**, comando `node --test tests/*.test.cjs tests/*.test.mjs tests/sql-aislado/*.test.mjs`. Incluye los dos casos del límite incorporados en la entrega anterior. No se midió rendimiento ni concurrencia multiconexión.
+
+Receptor observado v28 ACTIVE. Cambio solo en propuesta, sin aplicación en producción, mensajes ni cambios reales. Confirmación transaccional e integración CRM siguen pendientes; la publicación requiere revisión por la vía autorizada.
