@@ -1,5 +1,14 @@
 import {confirmacionExacta} from './confirmacion-exacta.mjs';
 import {fechaLocal} from './agenda-consulta.mjs';
+const CAMPOS_TURNO=['cliente','direccion','trabajo','fecha','inicio','fin'];
+const PREGUNTAS_TURNO={
+ cliente:'¿Para qué cliente? Indicá el nombre completo registrado.',
+ direccion:'¿En qué domicilio? Indicá el alias o la dirección exacta registrada.',
+ trabajo:'¿Qué trabajo hay que hacer?',
+ fecha:'¿Qué día? Indicá hoy, mañana o DD/MM/AAAA.',
+ inicio:'¿A qué hora empieza? Indicá HH:MM.',
+ fin:'¿A qué hora termina? Indicá HH:MM; no voy a suponer la duración.'
+};
 export function pedidoTurno(raw,now=new Date()){
  const s=String(raw||'').trim();
  const confirm=s.match(/^confirmar\s+([0-9a-f]{8})[.!]?$/i);
@@ -7,7 +16,8 @@ export function pedidoTurno(raw,now=new Date()){
  if(!/\b(?:agendame|agendar|anotame|registrame|programame|creame|cargame)\b/i.test(s.normalize('NFD').replace(/[\u0300-\u036f]/g,'')))return null;
  const fields=s.split(/[;\n]/).map(x=>x.trim());
  const vals={};for(const f of fields){const m=f.match(/^(?:.*?\b)?(cliente|direcci[oó]n|trabajo|fecha|inicio|fin)\s*:\s*(.+)$/i);if(m)vals[m[1].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()]=m[2].trim();}
- if(!vals.cliente||!vals.direccion||!vals.trabajo||!vals.fecha||!vals.inicio||!vals.fin)return {tipo:'faltantes'};
+ const faltantes=CAMPOS_TURNO.filter(campo=>!vals[campo]);
+ if(faltantes.length)return {tipo:'faltantes',faltantes};
  let fecha=vals.fecha.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
  const local=fechaLocal(now).dia;
  if(fecha==='hoy')fecha=local;
@@ -22,7 +32,12 @@ export function pedidoTurno(raw,now=new Date()){
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
 export async function gestionarTurno(c,m,p,rest){
  const ayuda='Para preparar un turno enviame: Agendame; cliente: nombre completo; dirección: alias o dirección exacta; trabajo: descripción; fecha: mañana o DD/MM/AAAA; inicio: 10:00; fin: 12:00. Te mostraré un resumen antes de registrarlo.';
- if(p.tipo==='faltantes'||p.tipo==='invalido')return ayuda;
+ if(p.tipo==='faltantes'){
+  const faltantes=CAMPOS_TURNO.filter(campo=>p.faltantes?.includes(campo));
+  if(!faltantes.length)return ayuda;
+  return 'Todavía no preparé ni registré el turno. Me falta precisar:\n'+faltantes.map(campo=>PREGUNTAS_TURNO[campo]).join('\n')+'\nPor ahora reenviá el pedido completo en un solo mensaje con Agendame; cliente: …; dirección: …; trabajo: …; fecha: …; inicio: …; fin: …. Todavía no puedo unir respuestas de mensajes separados. Después te mostraré el resumen para confirmar.';
+ }
+ if(p.tipo==='invalido')return ayuda;
  if(p.tipo==='confirmar'){
   if(!confirmacionExacta(m,p.codigo,false))return 'Por seguridad, escribí CONFIRMAR '+p.codigo+' como mensaje de texto.';
   const result=await rest(c,'rpc/laso_confirmar_turno',{p_codigo:p.codigo,p_numero:m.numero,p_version:m.version_acceso,p_evento:m.evento_id});

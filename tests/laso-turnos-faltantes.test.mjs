@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {pedidoTurno,gestionarTurno} from '../supabase/functions/laso-privado/turnos-confirmacion.mjs';
+const now=new Date('2026-12-02T18:00:00Z');
+const datos={cliente:'Persona Sintética',direccion:'Taller de prueba',trabajo:'Revisar equipo',fecha:'mañana',inicio:'10:00',fin:'12:00'};
+const campos=Object.keys(datos);
+const preguntas={cliente:'¿Para qué cliente?',direccion:'¿En qué domicilio?',trabajo:'¿Qué trabajo',fecha:'¿Qué día?',inicio:'¿A qué hora empieza?',fin:'¿A qué hora termina?'};
+const mensaje=(omitidos=[])=>'Agendame; '+campos.filter(c=>!omitidos.includes(c)).map(c=>c+': '+datos[c]).join('; ');
+const sinEscritura=()=>assert.fail('Un turno incompleto no puede escribir');
+for(const campo of campos)test('pregunta específica cuando sólo falta '+campo,async()=>{
+ const p=pedidoTurno(mensaje([campo]),now);
+ assert.deepEqual(p,{tipo:'faltantes',faltantes:[campo]});
+ const respuesta=await gestionarTurno({}, {},p,sinEscritura);
+ for(const c of campos)assert.equal(respuesta.includes(preguntas[c]),c===campo);
+ assert.match(respuesta,/no preparé ni registré/);
+ assert.match(respuesta,/no puedo unir respuestas/);
+ assert.doesNotMatch(respuesta,/Persona Sintética|Taller de prueba|CONFIRMAR [a-f0-9]/);
+});
+test('las 63 combinaciones incompletas no preparan ni confirman turnos',async()=>{
+ for(let mask=1;mask<64;mask++){
+  const omitidos=campos.filter((_,i)=>mask&(1<<i));
+  const p=pedidoTurno(mensaje(omitidos),now);
+  assert.deepEqual(p.faltantes,omitidos);
+  const respuesta=await gestionarTurno({}, {},p,sinEscritura);
+  for(const c of campos)assert.equal(respuesta.includes(preguntas[c]),omitidos.includes(c));
+ }
+});
+test('no inventa campos de una frase libre ni interpreta una respuesta aislada como turno',()=>{
+ assert.deepEqual(pedidoTurno('Agendame una visita mañana a las diez',now),{tipo:'faltantes',faltantes:campos});
+ assert.equal(pedidoTurno('A las doce',now),null);
+});
+test('pedido completo preserva datos y normalización de fecha',()=>{
+ assert.deepEqual(pedidoTurno(mensaje(),now),{tipo:'preparar',cliente:datos.cliente,direccion:datos.direccion,titulo:datos.trabajo,fecha:'2026-12-03',inicio:'10:00',fin:'12:00'});
+});
+test('campos vacíos son faltantes y fechas inválidas siguen bloqueadas',()=>{
+ assert.deepEqual(pedidoTurno(mensaje().replace('fin: 12:00','fin:   '),now).faltantes,['fin']);
+ assert.equal(pedidoTurno(mensaje().replace('mañana','31/02/2027'),now).tipo,'invalido');
+ assert.equal(pedidoTurno(mensaje().replace('fin: 12:00','fin: 09:00'),now).tipo,'invalido');
+});

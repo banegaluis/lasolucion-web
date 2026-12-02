@@ -360,3 +360,7 @@ Función propuesta confirma texto exacto, compara orden original, verifica horar
 
 - Propuesta SQL rechaza acción nula/desconocida antes de bloquear, conservando validación previa de acceso y evento.
 - Regresión con y sin lista, sin cambios parciales y con reintento válido; 416 pruebas locales pasadas. No desplegado.
+
+### Laso — preguntas concretas para turnos incompletos (02/12/2026, desarrollo)
+
+El parser identifica los campos ausentes y la respuesta pregunta por ellos sin inferir cliente, domicilio ni duración. Mantiene confirmación escrita y aclara que aún no reúne mensajes separados. Pruebas sintéticas de las 63 combinaciones incompletas; 426 pruebas locales aprobadas. Sin despliegue ni cambios de conexión. Detalle: [turnos y faltantes](laso-turnos-faltantes.md).

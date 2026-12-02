@@ -1,0 +1,19 @@
+# Turnos: preguntas específicas por datos faltantes
+
+## Estado al 02/12/2026
+
+Se verificó `whatsapp-interno` v35 ACTIVE y se leyó su módulo de turnos: exige seis campos estructurados y devuelve ayuda genérica ante cualquier faltante. La recuperación de respuesta, transcripción y consulta de agenda fue informada por Luis con evidencia de las 14:23–14:28 Córdoba; esta revisión no envió mensajes ni reprodujo audios o datos privados.
+
+## Cambio en desarrollo
+
+`pedidoTurno` devuelve los nombres de los campos ausentes. `gestionarTurno` formula preguntas sólo por esos campos: cliente, domicilio, trabajo, fecha, inicio y fin. No completa valores, duración ni identidad por suposición. Aclara que no preparó ni registró un turno y que todavía requiere reenviar el pedido completo: no anuncia una continuidad de conversación inexistente. No reproduce valores del cliente en la ayuda.
+
+La ruta de confirmación escrita exacta, las búsquedas inequívocas y las escrituras no cambian. Ningún cambio en credenciales, autorización, HMAC, destino, configuración Meta o conexión recuperada.
+
+## Verificación y límites
+
+Pruebas sintéticas: cada campo faltante; las 63 combinaciones incompletas; pedido completo; fecha y horario inválidos; texto natural sin inferencias; respuesta aislada sin reutilizar contexto. Se conserva rechazo de confirmación por audio. La batería local completa terminó con 426 pruebas aprobadas, cero fallos.
+
+Es un primer cambio acotado de diagnóstico: **no incorpora extracción natural ni persistencia entre mensajes**. No se desplegó. Producción permanece en v35. Tampoco se ejecutaron altas reales, mensajes WhatsApp, Safari o una prueba integral contra producción.
+
+Siguiente etapa: extracción conservadora y borrador de sesión autorizado, con correcciones que invaliden la confirmación anterior y consumo atómico del resumen exacto. Antes de desplegar se debe preparar y revisar el paquete contra la fuente v35 recuperada, manteniendo sus diferencias de receptor; no reemplazarlo ciegamente por la rama de desarrollo. El bloqueo anterior de memoria sigue sin eludirse.
