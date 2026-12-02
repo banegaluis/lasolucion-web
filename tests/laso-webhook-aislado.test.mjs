@@ -4,7 +4,7 @@ import {createHmac} from 'node:crypto';
 
 test('receptor completo con red sustituida y secretos exclusivamente locales',async t=>{
  const originales={fetch:globalThis.fetch,Deno:globalThis.Deno,info:console.info,warn:console.warn};
- const env={WHATSAPP_BOT_MODO:'interno',WHATSAPP_APP_SECRET:'clave-local-sin-valor',WHATSAPP_VERIFY_TOKEN:'verificacion-local',WHATSAPP_PHONE_NUMBER_ID:'1431267843408523',SUPABASE_URL:'https://prueba-local.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'rol-local-sin-valor',WHATSAPP_ACCESS_TOKEN:'token-local-sin-valor'};
+ const env={WHATSAPP_BOT_MODO:'interno',GROQ_API_KEY:'groq-local-sin-valor',WHATSAPP_APP_SECRET:'clave-local-sin-valor',WHATSAPP_VERIFY_TOKEN:'verificacion-local',WHATSAPP_PHONE_NUMBER_ID:'1431267843408523',SUPABASE_URL:'https://prueba-local.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'rol-local-sin-valor',WHATSAPP_ACCESS_TOKEN:'token-local-sin-valor'};
  let handler, llamadas, logs, eventos, autorizaciones, escenario;
  const identidad={acceso_id:'acceso-local',perfil_id:'perfil-local',version:1};
  const reset=(config={})=>{llamadas=[];logs=[];eventos=new Set();autorizaciones=0;escenario=config;};
@@ -13,7 +13,7 @@ test('receptor completo con red sustituida y secretos exclusivamente locales',as
  console.info=console.warn=(...args)=>logs.push(args.join(' '));
  // Lista cerrada de rutas: no existe fallback a fetch real.
  globalThis.fetch=async(url,op={})=>{
-  const u=new URL(url);llamadas.push({url:u.href,metodo:op.method,redirect:op.redirect,payload:op.body?JSON.parse(op.body):null});
+  const u=new URL(url);llamadas.push({url:u.href,metodo:op.method,redirect:op.redirect,payload:typeof op.body==='string'?JSON.parse(op.body):null});
   if(u.origin==='https://prueba-local.supabase.co'&&u.pathname==='/rest/v1/rpc/bot_autorizar'){
    if(escenario.redireccionAutorizacion)throw new TypeError('Redirección rechazada localmente');
    autorizaciones++;return respuesta(escenario.sinPermiso||autorizaciones===escenario.revocarEn?[]:[identidad]);
@@ -22,6 +22,12 @@ test('receptor completo con red sustituida y secretos exclusivamente locales',as
    if(escenario.falloDB)return respuesta({code:'error-local'},503);
    const b=JSON.parse(op.body);if(eventos.has(b.evento_id))return respuesta([]);
    eventos.add(b.evento_id);return respuesta([{evento_id:b.evento_id}]);
+  }
+  if(escenario.transcripcion&&u.origin==='https://graph.facebook.com'&&u.pathname==='/v27.0/123456789')return respuesta({mime_type:'audio/ogg',file_size:3,url:'https://lookaside.fbsbx.com/audio-local'});
+  if(escenario.transcripcion&&u.href==='https://lookaside.fbsbx.com/audio-local')return new Response(new Uint8Array([1,2,3]));
+  if(escenario.transcripcion&&u.href==='https://api.groq.com/openai/v1/audio/transcriptions'){
+   assert.ok(op.body instanceof FormData);assert.equal(op.body.get('language'),'es');
+   return respuesta({text:escenario.transcripcion});
   }
   if(u.origin==='https://graph.facebook.com'&&u.pathname==='/v27.0/1431267843408523/messages'){
    if(escenario.timeout)throw new DOMException('dato-local-no-publicar','TimeoutError');
@@ -34,7 +40,7 @@ test('receptor completo con red sustituida y secretos exclusivamente locales',as
   const hash=createHmac('sha256',env.WHATSAPP_APP_SECRET).update(body).digest('hex');
   return handler(new Request('https://webhook.local/',{method:'POST',body,headers:{'x-hub-signature-256':'sha256='+(firma?hash:'0'.repeat(64))}}));
  };
- const envios=()=>llamadas.filter(x=>x.url.startsWith('https://graph.facebook.com/'));
+ const envios=()=>llamadas.filter(x=>new URL(x.url).pathname.endsWith('/messages'));
  try{
   await import('../supabase/functions/laso-privado/index.js');
   await t.test('saludo firmado recorre autorización y borrador y responde solo al destino fijo',async()=>{
@@ -108,6 +114,18 @@ test('receptor completo con red sustituida y secretos exclusivamente locales',as
     }});
     assert.equal(r.status,200);assert.equal((await r.json()).recibidos,1);assert.equal(eventos.size,1);assert.equal(envios().length,1);
    }
+  });
+  for(const comando of ['CONFIRMAR ALTA abcdef12','CONFIRMAR abcdef12'])await t.test(`audio transcrito no ejecuta ${comando.split(' ').slice(0,-1).join(' ')}`,async()=>{
+   reset({transcripcion:comando});
+   const r=await enviar({transformar:p=>{
+    const m=p.entry[0].changes[0].value.messages[0];m.type='audio';delete m.text;m.audio={id:'123456789'};return p;
+   }});
+   assert.equal(r.status,200);assert.equal(eventos.size,1);assert.equal(envios().length,1);
+   assert.ok(llamadas.some(x=>x.url==='https://api.groq.com/openai/v1/audio/transcriptions'));
+   assert.ok(!llamadas.some(x=>/rpc\/laso_confirmar_/.test(x.url)));
+   assert.ok(envios()[0].payload.text.body.includes(comando));
+   assert.match(envios()[0].payload.text.body,/escribí/);
+   assert.equal(envios()[0].payload.to,'543512143961');
   });
   await t.test('apagado por defecto impide consultas y respuestas',async()=>{
    reset();delete env.WHATSAPP_BOT_MODO;assert.equal((await enviar()).status,503);assert.equal(llamadas.length,0);

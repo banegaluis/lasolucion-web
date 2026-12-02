@@ -63,3 +63,11 @@ Se extendió la revisión de coerciones: phone_number_id ahora debe ser string y
 Dos regresiones nuevas, que fallaban antes, cubren cuatro variantes de metadata y timestamp objeto en texto/audio inválidos acompañados por un saludo válido. Verifican una sola recepción y respuesta local. Suite completa **405 pruebas pasadas, cero fallos**, con `node --test tests/*.test.cjs tests/*.test.mjs tests/sql-aislado/*.test.mjs`. No contactan Meta ni validan runtime Deno real.
 
 Receptor observado v28 ACTIVE. Sin despliegue ni mensajes reales; corrección solo en rama. No altera HMAC, autorización, destino fijo, datos CRM ni interfaz. La recuperación de WhatsApp permanece sin acreditar; la publicación sigue pendiente de revisión autorizada.
+
+## Confirmación transcrita desde el receptor completo — 02/12/2026
+
+Dos regresiones del handler completo cubren audio firmado que, tras pasar por metadatos de media, descarga y transcripción sustituidos localmente, produce exactamente CONFIRMAR ALTA o CONFIRMAR con código. Ambas conservan tipo audio: no se invocan RPC de confirmación y solo se pide confirmación escrita al destino privado fijo. El control ya existía; esta entrega amplía cobertura de integración y no agrega una función productiva.
+
+La prueba usa tres bytes inventados y una transcripción prefijada; no prueba reconocimiento de voz real. Todas las rutas de red son dobles locales con lista cerrada, sin llamadas a Meta/Groq. Se distingue la consulta de media del envío final para comprobar una única respuesta. No hay nuevos gastos ni mensajes reales.
+
+Validación completa: **407 pruebas pasadas, cero fallos**, comando `node --test tests/*.test.cjs tests/*.test.mjs tests/sql-aislado/*.test.mjs`. Receptor observado v28 ACTIVE. Sin cambios de código productivo, despliegue ni datos reales. Siguen pendientes memoria transaccional e integración CRM, prueba WhatsApp real y revisión autorizada del bloqueo de publicación.
