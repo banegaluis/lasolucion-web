@@ -49,5 +49,39 @@ test('sesión de turno con revisión SQL en entorno aislado',async t=>{
    assert.deepEqual(await leer(),base);
    assert.ok(await guardar(base.revision,hablar('Persona Sintética',base.sesion).sesion));
   });
+  async function propuestaPersistida(){
+   await reset();
+   const r=hablar('Agendame; cliente: Persona Sintética; direccion: Taller; trabajo: Revisar equipo; fecha: mañana; inicio: 10:00; fin: 12:00');
+   assert.equal(r.estado,'propuesta');await guardar(0,r.sesion);return leer();
+  }
+  await t.test('dos confirmaciones de la misma revisión sólo permiten un consumo',async()=>{
+   const a=await propuestaPersistida(),b=await leer();
+   const texto='CONFIRMAR TURNO '+a.sesion.codigo;
+   // El adaptador puro puede validar ambas: sólo el resultado SQL habilita continuar.
+   assert.equal(hablar(texto,a.sesion).estado,'intencion_validada');
+   assert.equal(hablar(texto,b.sesion).estado,'intencion_validada');
+   assert.ok(await guardar(a.revision,null));assert.equal(await guardar(b.revision,null),null);
+   assert.equal((await leer()).sesion,null);
+   assert.equal(hablar(texto,(await leer()).sesion).estado,'aclarar');
+  });
+  await t.test('corrección persistida bloquea confirmación leída antes del cambio',async()=>{
+   const vieja=await propuestaPersistida();
+   const corregida=hablar('inicio: 11:00',vieja.sesion);
+   assert.ok(await guardar(vieja.revision,corregida.sesion));
+   // Una validación basada en la copia vieja no basta para consumir la sesión actual.
+   assert.equal(hablar('CONFIRMAR TURNO '+vieja.sesion.codigo,vieja.sesion).estado,'intencion_validada');
+   assert.equal(await guardar(vieja.revision,null),null);
+   const actual=await leer();assert.equal(actual.sesion.campos.inicio,'11:00');
+   assert.equal(hablar('CONFIRMAR TURNO '+vieja.sesion.codigo,actual.sesion).estado,'aclarar');
+   assert.equal(hablar('CONFIRMAR TURNO '+actual.sesion.codigo,actual.sesion).estado,'intencion_validada');
+  });
+  await t.test('rollback posterior al consumo recupera el código para un reintento',async()=>{
+   const base=await propuestaPersistida();
+   await db.exec('begin');assert.ok(await guardar(base.revision,null));
+   await assert.rejects(db.exec('select 1/0'),e=>e.code==='22012');await db.exec('rollback');
+   assert.deepEqual(await leer(),base);
+   assert.equal(hablar('CONFIRMAR TURNO '+base.sesion.codigo,(await leer()).sesion).estado,'intencion_validada');
+   assert.ok(await guardar(base.revision,null));assert.equal((await leer()).sesion,null);
+  });
  }finally{await db.close();}
 });
