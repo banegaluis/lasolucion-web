@@ -67,3 +67,9 @@ Resultado ejecutado: 9 pruebas aprobadas (contenedor y 8 casos), cero fallos, co
 Las regresiones reprodujeron una conversión incorrecta en desarrollo: «una de la noche» se interpretaba como 13:00 y podía generar un resumen confirmable. El parser ahora rechaza expresiones de una a seis «de la noche» y devuelve aclaración en lugar de sumar doce horas. «Una de la madrugada» conserva 01:00, «una de la tarde» 13:00 y «once de la noche» 23:00. No infiere el cambio de fecha al cruzar medianoche.
 
 Dos pruebas cubren 24 variantes ambiguas (números/palabras y medias horas), expresiones explícitas y una corrección transcrita que conserva el horario anterior pero elimina el código pendiente. Fallaron antes del arreglo y pasan después. Batería completa ejecutada: 466 pruebas aprobadas, cero fallos, incluidas las integraciones SQL agregadas anteriormente. Sin despliegue; metadatos de Supabase verificaron v35 ACTIVE. No hubo datos reales, mensajes ni cambios de conexión.
+
+## 03/12/2026 — Recuperación de fechas inválidas en conversación (desarrollo)
+
+Corregido un bloqueo del prototipo: una fecha con formato válido pero inexistente o pasada se conservaba y la conversación avanzaba a preguntar horas. Ahora elimina la fecha inválida, pide específicamente una fecha válida y permite contestar sin etiqueta. Una corrección inválida también elimina la fecha anterior y el código; conserva los demás campos y el vencimiento original. No modifica la sesión recibida.
+
+Pruebas nuevas: calendario y fechas pasadas, corrección por texto/transcripción, recuperación sin etiqueta, rechazo del código anterior y años bisiestos. No desplegado: el receptor v37 sigue activo; el prototipo requiere persistencia autorizada y consumo transaccional antes de conectarlo. Sin mensajes, datos reales o cambios de configuración.

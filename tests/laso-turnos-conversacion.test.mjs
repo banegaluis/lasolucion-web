@@ -117,3 +117,29 @@ test('corregir trabajo o reiterar el mismo cliente no borra su domicilio',()=>{
   assert.notEqual(b.sesion.codigo,a.sesion.codigo);
  }
 });
+
+test('fecha inexistente o pasada pide fecha antes de seguir con horas',()=>{
+ for(const texto of ['31/02/2027','01/12/2026','2027-02-29']){
+  let r=enviar('Agendame; cliente: Persona Prueba; direccion: Taller; trabajo: Revisar equipo');
+  r=enviar(texto,r.sesion);
+  assert.equal(r.estado,'aclarar');assert.match(r.mensaje,/fecha no existe o ya pasó/);
+  assert.equal(r.sesion.campos.fecha,undefined);assert.equal(r.sesion.codigo,undefined);
+  r=enviar('mañana',r.sesion);assert.equal(r.sesion.campos.fecha,'2026-12-03');assert.match(r.mensaje,/hora empieza/);
+ }
+});
+test('corrección de fecha inválida invalida fecha anterior y permite recuperar por respuesta libre',()=>{
+ for(const tipo of ['texto','transcripcion']){
+  const a=enviar(completo);const copia=structuredClone(a.sesion);
+  const b=enviar('',a.sesion,{mensaje:{tipo,reenviado:false,texto:'fecha: 31/02/2027'}});
+  assert.equal(b.sesion.campos.fecha,undefined);assert.equal(b.sesion.codigo,undefined);
+  for(const k of ['cliente','direccion','trabajo','inicio','fin'])assert.equal(b.sesion.campos[k],a.sesion.campos[k]);
+  assert.deepEqual(a.sesion,copia);assert.equal(b.sesion.creada,a.sesion.creada);
+  const c=enviar('04/12/2026',b.sesion);assert.equal(c.estado,'propuesta');assert.notEqual(c.sesion.codigo,a.sesion.codigo);
+  assert.equal(c.sesion.campos.fecha,'2026-12-04');
+  assert.notEqual(enviar('CONFIRMAR TURNO '+a.sesion.codigo,b.sesion).estado,'intencion_validada');
+ }
+});
+test('acepta día bisiesto real y rechaza imposible desde el pedido inicial',()=>{
+ const a=enviar(completo.replace('mañana','29/02/2028'));assert.equal(a.estado,'propuesta');
+ const b=enviar(completo.replace('mañana','29/02/2027'));assert.equal(b.estado,'aclarar');assert.equal(b.sesion.campos.fecha,undefined);
+});

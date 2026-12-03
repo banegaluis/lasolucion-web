@@ -412,3 +412,9 @@ Receptor v37 ACTIVE y fuente recuperada idéntica al paquete probado. Inicio y f
 472 pruebas pasadas; prueba del paquete completo repetida con horas habladas y red sustituida. Cero mensajes externos o registros reales de prueba. No probado por WhatsApp real en esta ejecución. Aún exige seis campos en un solo mensaje y cliente/domicilio existentes; no incorpora continuidad conversacional.
 
 Rollback: paquete de v36 en commit 8c248b77d6704847b4a42869d5a9898a09382b21, directorio supabase/releases/agenda-inmediata (solo archivos js/mjs). No cambia SQL, permisos, secretos ni envío.
+
+## 03/12/2026 — Recuperación de fechas inválidas en conversación (desarrollo)
+
+Corregido un bloqueo del prototipo: una fecha con formato válido pero inexistente o pasada se conservaba y la conversación avanzaba a preguntar horas. Ahora elimina la fecha inválida, pide específicamente una fecha válida y permite contestar sin etiqueta. Una corrección inválida también elimina la fecha anterior y el código; conserva los demás campos y el vencimiento original. No modifica la sesión recibida.
+
+Pruebas nuevas: calendario y fechas pasadas, corrección por texto/transcripción, recuperación sin etiqueta, rechazo del código anterior y años bisiestos. No desplegado: el receptor v37 sigue activo; el prototipo requiere persistencia autorizada y consumo transaccional antes de conectarlo. Sin mensajes, datos reales o cambios de configuración.

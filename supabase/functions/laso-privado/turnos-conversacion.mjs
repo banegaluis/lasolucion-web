@@ -66,13 +66,16 @@ export function conversarTurno({mensaje,operador,sesion=null,ahora=new Date()}){
  const campos={...base,...(extra??{})};
  // El domicilio depende del cliente: no trasladarlo implícitamente a otra ficha.
  if(extra?.cliente&&extra.cliente!==base.cliente&&!Object.hasOwn(extra,'direccion'))delete campos.direccion;
+ let fechaInvalida=false;
  if(extra?.fecha){
   const fecha=normalizarFechaTurno(extra.fecha,ahora);
   if(fecha)campos.fecha=fecha;
+  else {delete campos.fecha;fechaInvalida=true;}
  }
  const creada=nuevo?tiempo:sesion.creada;
  const siguiente=CAMPOS.find(c=>!campos[c]);
  const siguienteSesion={operador:{...operador},creada,campos,firma:firma(campos)};
+ if(fechaInvalida)return {estado:'aclarar',sesion:siguienteSesion,mensaje:'Esa fecha no existe o ya pasó. '+PREGUNTAS.fecha+' No registré nada.'};
  if(extra===null)return {estado:'aclarar',sesion:siguienteSesion,mensaje:'No pude interpretar ese dato sin ambigüedad. '+(pendiente?PREGUNTAS[pendiente]:'Indicá el campo a corregir, por ejemplo: inicio: 11:00.')+' No registré nada.'};
  if(siguiente)return {estado:'faltantes',sesion:siguienteSesion,mensaje:PREGUNTAS[siguiente]+' No registré nada.'};
  const p=pedidoTurno(serializar(campos),ahora);
