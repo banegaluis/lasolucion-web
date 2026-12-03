@@ -135,7 +135,7 @@ test('diálogo de agenda con PostgreSQL aislado y confirmación real de la RPC',
  assert.match(await send('Casa'),/Turno preparado/);assert.equal(await count(),4);await send('cancelar');
  });
  await t.test('saludo y pedido breve por audio inician preguntas sin inferir cliente',async()=>{
- assert.match(await send('Hola Laso, agéndame un turno.','audio'),/qué cliente/i);
+ assert.match(await send('Hola Lazo, agenda en turno.','audio'),/qué cliente/i);
  await send('cancelar');
  });
  await t.test('rol de producción: bloqueo exige permiso de columna sin permitir editar autorización',async()=>{

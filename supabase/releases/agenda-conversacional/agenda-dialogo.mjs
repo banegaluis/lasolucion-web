@@ -47,6 +47,6 @@ export async function dialogarAgenda(c,m,texto,rest,ahora=new Date()){
 
 export function normalizarInicioAgenda(texto){
  const t=texto.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
- if(/^(?:hola[ ,]+)?(?:laso[ ,]+)?(?:agendame|agendar|anotame|programame)(?:\s+un\s+turno)?[.!?]*$/i.test(t))return 'Agendame';
+ if(/^(?:hola[ ,]+)?(?:(?:laso|lazo|lasso)[ ,]+)?(?:(?:agendame|agendar|anotame|programame)(?:\s+un\s+turno)?|agenda\s+(?:un|en)\s+turno)[.!?]*$/i.test(t))return 'Agendame';
  return texto;
 }
