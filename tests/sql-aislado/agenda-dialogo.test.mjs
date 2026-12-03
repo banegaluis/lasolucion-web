@@ -1,0 +1,122 @@
+import test from 'node:test';
+import {createHmac} from 'node:crypto';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {PGlite} from '@electric-sql/pglite';
+import {dialogarAgenda} from '../../supabase/releases/agenda-conversacional/agenda-dialogo.mjs';
+test('diálogo de agenda con PostgreSQL aislado y confirmación real de la RPC',async t=>{
+ const db=new PGlite();const original=globalThis.fetch;
+ const a='11111111-1111-4111-8111-111111111111',p='22222222-2222-4222-8222-222222222222';
+ const c={supabaseUrl:'https://local.invalid',role:'sintetico'};let seq=0,cliente,dir;
+ try{
+ for(const f of ['../concurrencia/esquema.sql','../concurrencia/autorizacion-desplegada.sql','turno-desplegado.sql'])await db.exec(await readFile(new URL(f,import.meta.url),'utf8'));
+ await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;
+ alter table clientes add nombre_completo text;
+ alter table direcciones_clientes add alias text;
+ alter table laso_turnos_confirmacion add evento_id text;
+ create unique index codigo_unico on laso_turnos_confirmacion(codigo);
+ create unique index evento_unico on laso_turnos_confirmacion(evento_id);`);
+ await db.exec(await readFile(new URL('../../supabase/propuestas/agenda-conversacional.sql',import.meta.url),'utf8'));
+ await db.query("insert into perfiles values($1,true,'activo','admin')",[p]);
+ await db.query("insert into bot_accesos values($1,$2,'+5493512143961',true,ARRAY['agenda.registrar'],1)",[a,p]);
+ cliente=(await db.query("insert into clientes(nombre_completo) values('Cliente Sintético') returning id")).rows[0].id;
+ dir=(await db.query("insert into direcciones_clientes(cliente_id,alias,direccion_completa) values($1,'Casa','Domicilio Sintético 1') returning id",[cliente])).rows[0].id;
+ globalThis.fetch=async url=>{
+ const u=new URL(url);assert.equal(u.hostname,'local.invalid');
+ const rows=u.pathname.endsWith('/clientes')?(await db.query('select id,nombre_completo from clientes')).rows:(await db.query('select id,alias,direccion_completa from direcciones_clientes')).rows;
+ return new Response(JSON.stringify(rows),{headers:{'content-range':`0-${rows.length-1}/${rows.length}`}});
+ };
+ const rpc=async(_c,r,q)=>{
+ assert.equal(r,'rpc/laso_agenda_conversar');
+ return (await db.query('select laso_agenda_conversar($1,$2,$3,$4,$5,$6,$7,$8) r',[q.p_numero,q.p_version,q.p_evento,q.p_accion,q.p_revision??null,q.p_sesion?JSON.stringify(q.p_sesion):null,q.p_preparar?JSON.stringify(q.p_preparar):null,q.p_codigo??null])).rows[0].r;
+ };
+ const mensaje=async(texto,tipo='texto')=>{
+ const m={numero:'+5493512143961',acceso_id:a,perfil_id:p,version_acceso:1,evento_id:'evento-'+(++seq),tipo,texto};
+ await db.query('insert into bot_borradores values($1,$2,$3,1,$4,$5,$6)',[m.evento_id,a,p,m.numero,tipo,tipo==='texto'?texto:null]);return m;
+ };
+ const send=async(texto,tipo='texto')=>dialogarAgenda(c,await mensaje(texto,tipo),texto,rpc);
+ const preparar=async()=>{
+ await send('Agendame');await send('Cliente Sintético');await send('Casa');await send('Reparación sintética');await send('mañana');await send('10:00');
+ const body=await send('12:00');assert.match(body,/Turno preparado/);return body.match(/CONFIRMAR ([a-f0-9]{8})/)[1];
+ };
+ const count=async()=>(await db.query('select count(*)::int n from ordenes')).rows[0].n;
+ await t.test('texto y audio completan preguntas y una confirmación escrita crea exactamente una orden',async()=>{
+ assert.match(await send('Agendame'),/qué cliente/i);
+ assert.match(await send('Cliente Sintético','audio'),/domicilio/i);
+ assert.match(await send('Casa'),/trabajo/i);
+ await send('Reparación sintética');await send('mañana');await send('diez de la mañana','audio');
+ const body=await send('doce del mediodía','audio');assert.match(body,/Turno preparado/);
+ const codigo=body.match(/CONFIRMAR ([a-f0-9]{8})/)[1];assert.equal(await count(),0);
+ assert.match(await send('CONFIRMAR '+codigo,'audio'),/mensaje de texto/);assert.equal(await count(),0);
+ assert.match(await send('CONFIRMAR '+codigo),/registrado correctamente/);
+ assert.match(await send('CONFIRMAR '+codigo),/registrado correctamente/);assert.equal(await count(),1);
+ });
+ await t.test('cancelación invalida el resumen y código anterior',async()=>{
+ const codigo=await preparar();assert.match(await send('cancelar'),/Descarté/);
+ assert.match(await send('CONFIRMAR '+codigo),/no es válida/);assert.equal(await count(),1);
+ });
+ await t.test('corrección invalida código y exige nuevo resumen',async()=>{
+ const viejo=await preparar();const body=await send('inicio: 13:00; fin: 14:00');const nuevo=body.match(/CONFIRMAR ([a-f0-9]{8})/)[1];assert.notEqual(viejo,nuevo);
+ assert.match(await send('CONFIRMAR '+viejo),/no es válida/);assert.equal(await count(),1);
+ assert.match(await send('CONFIRMAR '+nuevo),/registrado correctamente/);assert.equal(await count(),2);
+ });
+ await t.test('rollback revierte orden, consumo de código y sesión juntos',async()=>{
+ await preparar();const body=await send('inicio: 15:00; fin: 16:00');const codigo=body.match(/CONFIRMAR ([a-f0-9]{8})/)[1];
+ await db.query('update laso_turnos_confirmacion set forzar_fallo=true where codigo=$1',[codigo]);
+ await assert.rejects(send('CONFIRMAR '+codigo));assert.equal(await count(),2);
+ assert.equal((await db.query('select consumido from laso_agenda_privada.codigos where codigo=$1',[codigo])).rows[0].consumido,false);
+ assert.ok((await db.query('select sesion from laso_agenda_privada.sesiones')).rows[0].sesion);
+ await db.query('update laso_turnos_confirmacion set forzar_fallo=false where codigo=$1',[codigo]);
+ assert.match(await send('CONFIRMAR '+codigo),/registrado correctamente/);assert.equal(await count(),3);
+ });
+ await t.test('revocación y cambio de domicilio bloquean la confirmación',async()=>{
+ const codigo=await preparar();await db.exec('update bot_accesos set activo=false');assert.match(await send('CONFIRMAR '+codigo),/No pude/);await db.exec('update bot_accesos set activo=true');
+ await db.exec("update direcciones_clientes set direccion_completa='Otro domicilio'");assert.match(await send('CONFIRMAR '+codigo),/ya no está disponible/);assert.equal(await count(),3);
+ });
+ await t.test('webhook HMAC completo conversa, confirma y nunca cambia destino',async()=>{
+ await db.exec("update direcciones_clientes set direccion_completa='Domicilio Sintético 1'");
+ const prevDeno=globalThis.Deno,prevInfo=console.info,prevWarn=console.warn,identityFetch=globalThis.fetch;let handler;const replies=[];
+ const env={WHATSAPP_BOT_MODO:'interno',WHATSAPP_APP_SECRET:'clave-sintetica',WHATSAPP_VERIFY_TOKEN:'local',WHATSAPP_PHONE_NUMBER_ID:'1431267843408523',SUPABASE_URL:'https://local.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'local',WHATSAPP_ACCESS_TOKEN:'local'};
+ globalThis.Deno={env:{get:k=>env[k]},serve:h=>handler=h};console.info=console.warn=()=>{};
+ globalThis.fetch=async(url,options={})=>{
+  const u=new URL(url),q=options.body?JSON.parse(options.body):{};
+  if(u.hostname==='graph.facebook.com'){
+   assert.equal(u.pathname,'/v27.0/1431267843408523/messages');assert.equal(q.to,'543512143961');replies.push(q.text.body);return Response.json({messages:[{id:'sintetico'}]});
+  }
+  if(u.pathname.endsWith('/rpc/bot_autorizar'))return Response.json([{acceso_id:a,perfil_id:p,version:1}]);
+  if(u.pathname.endsWith('/rpc/laso_agenda_conversar'))return Response.json(await rpc(c,'rpc/laso_agenda_conversar',q));
+  if(u.pathname.endsWith('/bot_borradores')){
+   const old=await db.query('select 1 from bot_borradores where evento_id=$1',[q.evento_id]);if(old.rows.length)return Response.json([]);
+   await db.query('insert into bot_borradores values($1,$2,$3,$4,$5,$6,$7)',[q.evento_id,q.acceso_id,q.perfil_id,q.version_acceso,q.numero,q.tipo,q.texto]);return Response.json([q]);
+  }
+  u.hostname='local.invalid';return identityFetch(u.toString(),options);
+ };
+ const http=async(texto,from='5493512143961',signature=true)=>{
+  const raw=JSON.stringify({object:'whatsapp_business_account',entry:[{changes:[{field:'messages',value:{metadata:{phone_number_id:env.WHATSAPP_PHONE_NUMBER_ID},messages:[{from,id:'wamid.http.'+(++seq),timestamp:String(Math.floor(Date.now()/1000)),type:'text',text:{body:texto}}]}}]}]});
+  const hash=createHmac('sha256',env.WHATSAPP_APP_SECRET).update(raw).digest('hex');
+  return handler(new Request('https://local.invalid',{method:'POST',body:raw,headers:{'x-hub-signature-256':'sha256='+(signature?hash:'0'.repeat(64))}}));
+ };
+ try{
+  await import('../../supabase/releases/agenda-conversacional/index.js');
+  for(const text of ['Agendame','Cliente Sintético','Casa','Reparación sintética','mañana','17:00','18:00'])assert.equal((await http(text)).status,200);
+  assert.match(replies[4],/hora empieza/i);
+  const codigo=replies.at(-1).match(/CONFIRMAR ([a-f0-9]{8})/)[1];
+  assert.equal((await http('CONFIRMAR '+codigo)).status,200);assert.match(replies.at(-1),/registrado correctamente/);assert.equal(await count(),4);
+  const n=replies.length;assert.equal((await http('Agendame','5493510000000')).status,200);assert.equal(replies.length,n);
+  assert.equal((await http('Agendame','5493512143961',false)).status,403);assert.equal(replies.length,n);
+ }finally{globalThis.Deno=prevDeno;console.info=prevInfo;console.warn=prevWarn;globalThis.fetch=identityFetch;}
+ });
+ await t.test('pasos simultáneos con igual revisión no sobrescriben y reintentos viejos no reviven sesión',async()=>{
+ const m=await mensaje('Agendame');const base=await rpc(c,'rpc/laso_agenda_conversar',{p_numero:m.numero,p_version:1,p_evento:m.evento_id,p_accion:'leer'});
+ const q={p_numero:m.numero,p_version:1,p_evento:m.evento_id,p_accion:'guardar',p_revision:base.revision,p_sesion:null};
+ const first=await rpc(c,'rpc/laso_agenda_conversar',q);assert.equal(first.estado,'guardada');
+ assert.equal((await rpc(c,'rpc/laso_agenda_conversar',q)).repetido,true);
+ const otro=await mensaje('cancelar');const next={...q,p_evento:otro.evento_id};assert.equal((await rpc(c,'rpc/laso_agenda_conversar',next)).estado,'conflicto');
+ next.p_revision=first.revision;assert.equal((await rpc(c,'rpc/laso_agenda_conversar',next)).estado,'guardada');
+ assert.equal((await rpc(c,'rpc/laso_agenda_conversar',q)).estado,'conflicto');
+ });
+ await t.test('rol público no puede leer sesión ni ejecutar la RPC',async()=>{
+ await db.exec('set role anon');await assert.rejects(db.query('select * from laso_agenda_privada.sesiones'));await assert.rejects(db.query("select laso_agenda_conversar('+5493512143961',1,'x','leer')"));await db.exec('reset role');
+ });
+ }finally{globalThis.fetch=original;await db.close();}
+});

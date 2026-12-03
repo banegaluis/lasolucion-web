@@ -1,0 +1,25 @@
+# Habilitación de agenda conversacional — 03/12/2026
+
+Pedido explícito: habilitar la conversación de agenda preservando WhatsApp privado.
+
+## Comportamiento
+- Escribir «Agendame» y responder cliente, domicilio, trabajo, fecha, inicio y fin; también admite respuestas transcritas de audio directo admitido por el receptor existente.
+- «mañana» completa la fecha en un pedido activo; «Agenda mañana» continúa siendo una consulta independiente.
+- Cliente y domicilio deben existir y resolverse de manera única. No crea clientes implícitamente ni supone duración.
+- El resumen muestra los datos del CRM y exige `CONFIRMAR <código>` escrito. La sesión vence a los 15 minutos desde su inicio.
+- `cancelar`, reiniciar o corregir invalida el código anterior. Un reintento de confirmación consumida devuelve la orden existente.
+- No hay escritura de órdenes hasta la confirmación. Session, borrador y código se guardan juntos; consumo de sesión y orden comparten transacción.
+
+## Seguridad y límites
+SQL aditivo en `supabase/propuestas/agenda-conversacional.sql`: esquema privado separado del prototipo de edición, RLS sin acceso público, RPC SECURITY INVOKER exclusiva de service_role; permisos sólo SELECT/INSERT/UPDATE en tablas privadas. Autorización revalidada con bloqueo de filas, serialización por acceso, revisión CAS y deduplicación de eventos. Reutiliza el bloqueo de horarios y la RPC de órdenes existente. No toca las listas de memoria ni sus controles pendientes.
+Audio confirmado siempre por texto; el filtrado de reenvíos existente no autentica la voz de una persona. No se incorporó interpretación libre de cualquier frase inicial; usar «Agendame» y contestar preguntas.
+El receptor conserva su política existente de procesar sólo el primer ingreso de cada evento: una caída después del ingreso puede requerir reenviar el último dato. No se afirma entrega exactamente una vez de respuestas WhatsApp.
+
+## Validación
+515 pruebas locales pasadas: unidad/regresión, PostgreSQL PGlite, recorrido del receptor firmado hasta una orden sintética aislada, correcciones, cancelación, reintentos, revocación, domicilio cambiado y rollback tras fallar la actualización de confirmación. Todos los accesos HTTP se sustituyeron en pruebas; cero datos ficticios en producción y cero mensajes reales enviados.
+Se preparó `tests/concurrencia/agenda-dialogo.test.mjs`, pero PostgreSQL nativo no pudo crear el socket Unix por restricción del entorno. No se ejecutaron sus cuatro escenarios multiconexión.
+
+## Despliegue y rollback
+Antes de cambiar: v38 ACTIVE verificada. Aplicar primero SQL por la vía normal de migraciones, verificar ACL/RLS y RPC sin crear datos; luego desplegar el paquete completo preservando verify_jwt=false porque el webhook valida HMAC. No modificar variables, tokens, permisos Meta ni destino.
+La v38 está conservada en `supabase/releases/agenda-inmediata`. No volver directamente a ese receptor si existen códigos conversacionales pendientes: la ruta antigua no conoce su invalidación. Para rollback seguro del diálogo, conservar la nueva RPC de confirmación y desactivar sólo la creación de nuevos diálogos; no borrar tablas ni registros. No se ejecutó rollback en producción.
+Estado: pendiente de intentar migración y verificar el despliegue; este documento no acredita activación.
