@@ -115,6 +115,11 @@ test('diálogo de agenda con PostgreSQL aislado y confirmación real de la RPC',
  next.p_revision=first.revision;assert.equal((await rpc(c,'rpc/laso_agenda_conversar',next)).estado,'guardada');
  assert.equal((await rpc(c,'rpc/laso_agenda_conversar',q)).estado,'conflicto');
  });
+ await t.test('pedido completo con saludo previo conserva la ruta atómica y no inserta columnas auxiliares por REST',async()=>{
+ const body=await send('Por favor agendame; cliente: Cliente Sintético; dirección: Casa; trabajo: Reparación sintética; fecha: mañana; inicio: 19:00; fin: 20:00');
+ assert.match(body,/Turno preparado/);assert.match(body,/15 minutos/);assert.equal(await count(),4);
+ await send('cancelar');
+ });
  await t.test('rol público no puede leer sesión ni ejecutar la RPC',async()=>{
  await db.exec('set role anon');await assert.rejects(db.query('select * from laso_agenda_privada.sesiones'));await assert.rejects(db.query("select laso_agenda_conversar('+5493512143961',1,'x','leer')"));await db.exec('reset role');
  });

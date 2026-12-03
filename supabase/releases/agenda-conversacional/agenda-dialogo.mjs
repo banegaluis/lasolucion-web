@@ -15,9 +15,10 @@ export async function dialogarAgenda(c,m,texto,rest,ahora=new Date()){
  const base=await rpc({p_accion:'leer'});
  if(base?.estado!=='ok'||!Number.isSafeInteger(base.revision))throw Error('sesion_no_disponible');
  const normal=texto.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
- const inicio=/^(agendame|agendar|anotame|registrame|programame|creame|cargame)\b/i.test(normal);
+ const completo=pedido?.tipo==='preparar';
+ const inicio=completo||/^(agendame|agendar|anotame|registrame|programame|creame|cargame)\b/i.test(normal);
  if(!base.sesion&&!inicio&&!/^cancelar$/i.test(texto))return null;
- const entrada=inicio?texto.replace(/^\S+/, 'Agendame'):texto;
+ const entrada=completo?`Agendame; cliente: ${pedido.cliente}; direccion: ${pedido.direccion}; trabajo: ${pedido.titulo}; fecha: ${pedido.fecha}; inicio: ${pedido.inicio}; fin: ${pedido.fin}`:inicio?texto.replace(/^\S+/, 'Agendame'):texto;
  const paso=conversarTurno({mensaje:{tipo:m.tipo==='audio'?'transcripcion':'texto',texto:entrada,reenviado:false},operador:{acceso_id:m.acceso_id,perfil_id:m.perfil_id,version_acceso:m.version_acceso},sesion:base.sesion,ahora});
  // Sólo el protocolo escrito CONFIRMAR <8 hex> llega a la transacción existente.
  if(paso.estado==='intencion_validada')return 'Usá el código del último resumen confirmado contra el CRM.';
