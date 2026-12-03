@@ -14,6 +14,9 @@ export function interpretarHoraConversacion(texto){
  const minutos=m[2]!==undefined?Number(m[2]):m[3]==='media'?30:m[3]==='cuarto'?15:0;
  if(h<1||h>11||minutos>59)return null; // Las doce requieren mediodía u hora 24 h.
  const periodo=m[4];
+ // Una a seis de la noche puede referirse a la madrugada y a otro día.
+ // Pedir HH:MM y fecha explícita en lugar de convertirlo a la tarde.
+ if(periodo==='noche'&&h<=6)return null;
  if(periodo==='tarde'||periodo==='noche')h+=12;
  return formato(h,minutos);
 }

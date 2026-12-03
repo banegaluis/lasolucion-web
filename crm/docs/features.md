@@ -388,3 +388,7 @@ Cambiar el cliente pide nuevamente su dirección, salvo que se indique explícit
 ### Laso — campos repetidos en pedidos de turno (desarrollo)
 
 El parser pide aclaración ante campos duplicados y deja de elegir silenciosamente el último valor. Incluye repeticiones vacías y variantes de dirección. Dos regresiones reproducidas y corregidas; 455 pruebas locales aprobadas. Sin despliegue. Ver [turnos y faltantes](laso-turnos-faltantes.md).
+
+### Laso — aclaración de horarios nocturnos (03/12/2026, desarrollo)
+
+Evita interpretar «una de la noche» como 13:00. Pide aclaración para una a seis de la noche y descarta el código pendiente ante una corrección ambigua, sin inferir fecha. Dos regresiones verificadas; batería completa de 466 pruebas aprobadas. Sin activación en WhatsApp. Ver [conversación de turnos](laso-turnos-conversacion.md).

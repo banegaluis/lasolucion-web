@@ -26,3 +26,20 @@ test('transcripción de horario alimenta resumen; corregir requiere código nuev
  assert.match(d.mensaje,/16:00 a 17:00/);
  const e=hablar('CONFIRMAR TURNO '+d.sesion.codigo,d.sesion);assert.equal(e.estado,'aclarar');
 });
+
+test('noche entre una y seis requiere aclarar hora y fecha, nunca suma doce',()=>{
+ for(const n of ['una','dos','tres','cuatro','cinco','seis','1','2','3','4','5','6']){
+  assert.equal(hora(n+' de la noche'),null,n);
+  assert.equal(hora(n+' y media de la noche'),null,n);
+ }
+ assert.equal(hora('una de la madrugada'),'01:00');
+ assert.equal(hora('una de la tarde'),'13:00');
+ assert.equal(hora('once de la noche'),'23:00');
+});
+test('corrección nocturna ambigua no cambia hora ni mantiene código confirmable',()=>{
+ const operador={acceso_id:'11111111-1111-4111-8111-111111111111',perfil_id:'22222222-2222-4222-8222-222222222222',version_acceso:1};
+ const ahora=new Date('2026-12-02T18:00:00Z');
+ const r=conversarTurno({operador,ahora,mensaje:{tipo:'texto',texto:'Agendame; cliente: Persona Sintética; direccion: Taller; trabajo: Revisar equipo; fecha: mañana; inicio: 10:00; fin: 15:00'}});
+ const c=conversarTurno({operador,ahora,sesion:r.sesion,mensaje:{tipo:'transcripcion',reenviado:false,texto:'inicio: una de la noche'}});
+ assert.equal(c.estado,'aclarar');assert.equal(c.sesion.campos.inicio,'10:00');assert.equal(c.sesion.codigo,undefined);
+});
