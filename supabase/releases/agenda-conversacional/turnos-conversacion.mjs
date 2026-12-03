@@ -86,3 +86,11 @@ export function conversarTurno({mensaje,operador,sesion=null,ahora=new Date()}){
 }
 
 export {identidad as operadorTurnoValido,mismo as mismoOperadorTurno};
+
+// Reabrir sólo el dato rechazado por el CRM, sin renovar TTL ni conservar código.
+export function reabrirDatoTurno(sesion,campo){
+ if(!sesion||!['cliente','direccion'].includes(campo))throw Error('campo_no_admitido');
+ const campos={...sesion.campos};delete campos[campo];
+ if(campo==='cliente')delete campos.direccion;
+ return {operador:{...sesion.operador},creada:sesion.creada,campos,firma:firma(campos)};
+}

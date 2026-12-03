@@ -1,5 +1,5 @@
 import {tipoConsulta} from './agenda-consulta.mjs';
-import {conversarTurno} from './turnos-conversacion.mjs';
+import {conversarTurno,reabrirDatoTurno} from './turnos-conversacion.mjs';
 import {pedidoTurno,gestionarTurno} from './turnos-confirmacion.mjs';
 const conflicto='El pedido cambió mientras procesaba el mensaje. No confirmé ningún turno. Reenviá el último dato o escribí Agendame para empezar de nuevo.';
 export async function dialogarAgenda(c,m,texto,rest,ahora=new Date()){
@@ -36,7 +36,8 @@ export async function dialogarAgenda(c,m,texto,rest,ahora=new Date()){
    body=await gestionarTurno(c,m,p,async(cc,r,payload,prefer)=>{
     if(r!=='laso_turnos_confirmacion')throw Error('ruta_no_permitida');
     await guardar(payload);return null;
-   });
+   },campo=>{paso.sesion=reabrirDatoTurno(paso.sesion,campo);});
+   if(!guardado)body+=' Respondé con el '+(!paso.sesion.campos.cliente?'nombre completo del cliente y después te pediré su domicilio':'alias o la dirección exacta')+'. Conservo los demás datos del pedido. No registré el turno.';
   }
   if(!guardado)await guardar(null);
   return body?.replace('Válido por 30 minutos.','Válido hasta 15 minutos desde que empezaste este pedido.');

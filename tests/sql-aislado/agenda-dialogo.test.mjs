@@ -120,6 +120,20 @@ test('diálogo de agenda con PostgreSQL aislado y confirmación real de la RPC',
  assert.match(body,/Turno preparado/);assert.match(body,/15 minutos/);assert.equal(await count(),4);
  await send('cancelar');
  });
+ await t.test('domicilio inexistente permite corregir con respuesta libre sin repetir el pedido',async()=>{
+ const body=await send('Agendame; cliente: Cliente Sintético; dirección: Inexistente; trabajo: Reparación sintética; fecha: mañana; inicio: 19:00; fin: 20:00');
+ assert.match(body,/No encontré un domicilio único/);
+ const sesion=(await db.query('select sesion from laso_agenda_privada.sesiones')).rows[0].sesion;
+ assert.equal(sesion.campos.direccion,undefined);assert.equal(sesion.codigo,undefined);
+ const corregido=await send('Casa');assert.match(corregido,/Turno preparado/);
+ assert.equal((await db.query('select sesion from laso_agenda_privada.sesiones')).rows[0].sesion.creada,sesion.creada);
+ assert.equal(await count(),4);await send('cancelar');
+ });
+ await t.test('cliente inexistente vuelve a preguntar cliente y domicilio, conserva trabajo y horario',async()=>{
+ await send('Agendame; cliente: Inexistente; dirección: Casa; trabajo: Reparación sintética; fecha: mañana; inicio: 19:00; fin: 20:00');
+ assert.match(await send('Cliente Sintético'),/domicilio/i);
+ assert.match(await send('Casa'),/Turno preparado/);assert.equal(await count(),4);await send('cancelar');
+ });
  await t.test('rol público no puede leer sesión ni ejecutar la RPC',async()=>{
  await db.exec('set role anon');await assert.rejects(db.query('select * from laso_agenda_privada.sesiones'));await assert.rejects(db.query("select laso_agenda_conversar('+5493512143961',1,'x','leer')"));await db.exec('reset role');
  });

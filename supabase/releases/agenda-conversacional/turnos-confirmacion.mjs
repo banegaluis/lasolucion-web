@@ -36,7 +36,7 @@ export function pedidoTurno(raw,now=new Date()){
  return {tipo:'preparar',cliente:vals.cliente,direccion:vals.direccion,titulo:vals.trabajo,fecha,inicio,fin};
 }
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
-export async function gestionarTurno(c,m,p,rest){
+export async function gestionarTurno(c,m,p,rest,onIdentidadNoResuelta=()=>{}){
  const ayuda='Para preparar un turno enviame: Agendame; cliente: nombre completo; dirección: alias o dirección exacta; trabajo: descripción; fecha: mañana o DD/MM/AAAA; inicio: 10:00; fin: 12:00. Te mostraré un resumen antes de registrarlo.';
  if(p.tipo==='faltantes'){
   const faltantes=CAMPOS_TURNO.filter(campo=>p.faltantes?.includes(campo));
@@ -70,10 +70,10 @@ export async function gestionarTurno(c,m,p,rest){
   return filas;
  }
  const clientes=(await get('clientes',{select:'id,nombre_completo',activo:'eq.true',limit:'1000'})).filter(x=>norm(x.nombre_completo)===norm(p.cliente));
- if(clientes.length!==1)return 'No encontré un único cliente con ese nombre exacto. Verificá su ficha en el CRM.';
+ if(clientes.length!==1){onIdentidadNoResuelta('cliente');return 'No encontré un único cliente con ese nombre exacto. Verificá su ficha en el CRM.';}
  const cliente=clientes[0];
  const dirs=(await get('direcciones_clientes',{select:'id,alias,direccion_completa',cliente_id:'eq.'+cliente.id,activo:'eq.true',limit:'100'})).filter(x=>norm(x.alias)===norm(p.direccion)||norm(x.direccion_completa)===norm(p.direccion));
- if(dirs.length!==1)return 'No encontré un domicilio único. Indicame el alias exacto registrado en el CRM.';
+ if(dirs.length!==1){onIdentidadNoResuelta('direccion');return 'No encontré un domicilio único. Indicame el alias exacto registrado en el CRM.';}
  const d=dirs[0];const codigo=crypto.randomUUID().replace(/-/g,'').slice(0,8);
  await rest(c,'laso_turnos_confirmacion',{evento_id:m.evento_id,acceso_id:m.acceso_id,perfil_id:m.perfil_id,version_acceso:m.version_acceso,cliente_nombre:cliente.nombre_completo,domicilio:d.direccion_completa,cliente_id:cliente.id,direccion_id:d.id,titulo:p.titulo,fecha:p.fecha,inicio:p.inicio,fin:p.fin,codigo},'return=minimal');
  return 'Turno preparado (todavía no registrado):\nCliente: '+cliente.nombre_completo+'\nDirección: '+d.direccion_completa+'\nTrabajo: '+p.titulo+'\nFecha: '+p.fecha+'\nHorario: '+p.inicio+' a '+p.fin+'\nPara registrarlo y verificar disponibilidad, escribí exactamente:\nCONFIRMAR '+codigo+'\nVálido por 30 minutos.';
