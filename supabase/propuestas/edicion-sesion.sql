@@ -10,6 +10,8 @@ create table laso_edicion_privada.sesiones (
  check(sesion is null or jsonb_typeof(sesion)='object')
 );
 revoke all on laso_edicion_privada.sesiones from public;
+-- Defensa adicional: un GRANT accidental no expone sesiones privadas.
+alter table laso_edicion_privada.sesiones enable row level security;
 
 -- Comparar y reemplazar en una única sentencia. NULL descarta el contexto,
 -- conservando la revisión para impedir que una respuesta vieja lo resucite.

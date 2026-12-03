@@ -73,3 +73,9 @@ Dos pruebas cubren 24 variantes ambiguas (números/palabras y medias horas), exp
 Corregido un bloqueo del prototipo: una fecha con formato válido pero inexistente o pasada se conservaba y la conversación avanzaba a preguntar horas. Ahora elimina la fecha inválida, pide específicamente una fecha válida y permite contestar sin etiqueta. Una corrección inválida también elimina la fecha anterior y el código; conserva los demás campos y el vencimiento original. No modifica la sesión recibida.
 
 Pruebas nuevas: calendario y fechas pasadas, corrección por texto/transcripción, recuperación sin etiqueta, rechazo del código anterior y años bisiestos. No desplegado: el receptor v37 sigue activo; el prototipo requiere persistencia autorizada y consumo transaccional antes de conectarlo. Sin mensajes, datos reales o cambios de configuración.
+
+## 03/12/2026 — Privacidad de sesiones SQL (prototipo aislado)
+
+Activada RLS sin políticas públicas en sesiones y eventos del esquema privado propuesto. Se mantienen revocaciones PUBLIC y funciones SECURITY INVOKER. Las pruebas con roles sin privilegios demuestran que incluso conceder por accidente USAGE, SELECT, INSERT, UPDATE, DELETE y EXECUTE no permite leer ni modificar sesiones ajenas. No se prueba TRUNCATE ni roles propietarios/BYPASSRLS: RLS no protege contra esos privilegios.
+
+Tres escenarios nuevos con datos sintéticos en PGlite: acceso sin grants, grants accidentales de tabla, y ejecución accidental de reemplazar. Incluye control de conservación de la revisión. No desplegado ni concedido ningún permiso real. v37 continúa activa. Para producción falta definir el rol interno autorizado y sus políticas, integrar persistencia y confirmar órdenes en una única transacción; estas pruebas no sustituyen concurrencia multiconexión.

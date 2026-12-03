@@ -6,6 +6,8 @@ create table laso_edicion_privada.eventos (
  resultado jsonb
 );
 revoke all on laso_edicion_privada.eventos from public;
+-- Defensa adicional: un GRANT accidental no expone sesiones privadas.
+alter table laso_edicion_privada.eventos enable row level security;
 create function laso_edicion_privada.guardar_autorizada(
  p_numero text,p_version integer,p_evento text,p_revision bigint,p_sesion jsonb
 ) returns jsonb language plpgsql security invoker set search_path='' as $$
