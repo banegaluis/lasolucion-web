@@ -84,3 +84,5 @@ export function conversarTurno({mensaje,operador,sesion=null,ahora=new Date()}){
  const detalle=resumen(p);
  return {estado:'propuesta',sesion:{...siguienteSesion,codigo,resumen:detalle},mensaje:detalle+`\nRevisá los datos. Todavía no registré el turno ni validé el cliente y domicilio en el CRM. Para confirmar este resumen escribí exactamente: CONFIRMAR TURNO ${codigo}`};
 }
+
+export {identidad as operadorTurnoValido,mismo as mismoOperadorTurno};

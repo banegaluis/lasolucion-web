@@ -85,3 +85,9 @@ Tres escenarios nuevos con datos sintéticos en PGlite: acceso sin grants, grant
 Nuevo adaptador guardarPasoTurno entre conversación y repositorio inyectado: entrega la pregunta/resumen sólo si el repositorio devuelve exactamente revisión anterior + 1. Conflicto o fallo no expone código recién generado ni datos del error. Confirmación validada no consume sesión por separado: devuelve requiere_transaccion sin intención ejecutable, porque falta unir consumo y orden en la misma transacción.
 
 28 pruebas de conversación/integración pasadas, incluidas tres nuevas con PGlite: revisión obsoleta, error al persistir y confirmación sin consumo independiente. No conectado al receptor v38; el repositorio de producción debe reautorizar, deduplicar evento y comparar revisión atómicamente. No prueba concurrencia PostgreSQL multiconexión. Sin cambios de producción, permisos o mensajes.
+
+## 03/12/2026 — Identidad antes de persistir conversación (desarrollo)
+
+Corregido el adaptador: un rechazo del conversador por identidad inválida devolvía sesión null y podía llegar al repositorio como descarte. Ahora valida identidad y pertenencia/versión de la sesión antes de llamar a guardar; tampoco interpreta una lectura incompleta sin campo sesion como sesión vacía. Reutiliza validadores del conversador. La autorización vigente sigue siendo responsabilidad del repositorio transaccional.
+
+32 pruebas pasadas de identidad, conversación y persistencia SQL aislada. Cuatro pruebas nuevas: identidad inválida, sesión de otro perfil/acceso/versión, lectura incompleta y cancelación propia. No desplegado: v38 permanece activa; el adaptador aún no está integrado al receptor. No modifica datos reales ni permisos ni envía mensajes.

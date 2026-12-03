@@ -1,8 +1,11 @@
-import {conversarTurno} from './turnos-conversacion.mjs';
+import {conversarTurno,operadorTurnoValido,mismoOperadorTurno} from './turnos-conversacion.mjs';
 // Orquestación de borradores; no registra órdenes ni consume confirmaciones.
 // El repositorio inyectado debe reautorizar y comparar revisión atómicamente.
 export async function guardarPasoTurno({mensaje,operador,base,ahora},guardar){
  if(!base||!Number.isSafeInteger(base.revision)||base.revision<0||base.revision>=Number.MAX_SAFE_INTEGER||typeof guardar!=='function')return {estado:'error',mensaje:'No pude recuperar el pedido. No registré nada.'};
+ if(!operadorTurnoValido(operador)||!Object.hasOwn(base,'sesion')||
+  (base.sesion!==null&&!mismoOperadorTurno(base.sesion?.operador,operador)))
+  return {estado:'denegado',mensaje:'No pude validar el acceso al pedido. No modifiqué la sesión.'};
  const resultado=conversarTurno({mensaje,operador,sesion:base.sesion,ahora});
  // No separar consumo del código y escritura de la orden en dos transacciones.
  if(resultado.estado==='intencion_validada')return {estado:'requiere_transaccion',mensaje:'El turno todavía no está registrado. Falta validar y registrar la confirmación de forma transaccional.'};
