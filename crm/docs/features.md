@@ -432,3 +432,9 @@ El receptor omite audios con context.forwarded o context.frequently_forwarded pr
 482 pruebas pasadas, incluidas tres nuevas de omisión, compatibilidad y conservación del resto del lote. v38 ACTIVE y fuente recuperada idéntica al paquete. No enviamos mensajes de prueba ni modificamos datos reales. Único cambio desplegado: core.mjs; sin cambios de secretos, envío, SQL ni permisos.
 
 Rollback: paquete de v37 en commit 0572b71e4e2f472d5d6a76838cbb90285b1dd708, supabase/releases/agenda-inmediata (js/mjs). Sin validación con un reenvío real en esta ejecución. La omisión no envía aviso por WhatsApp.
+
+## 03/12/2026 — Respuestas posteriores a persistencia (desarrollo)
+
+Nuevo adaptador guardarPasoTurno entre conversación y repositorio inyectado: entrega la pregunta/resumen sólo si el repositorio devuelve exactamente revisión anterior + 1. Conflicto o fallo no expone código recién generado ni datos del error. Confirmación validada no consume sesión por separado: devuelve requiere_transaccion sin intención ejecutable, porque falta unir consumo y orden en la misma transacción.
+
+28 pruebas de conversación/integración pasadas, incluidas tres nuevas con PGlite: revisión obsoleta, error al persistir y confirmación sin consumo independiente. No conectado al receptor v38; el repositorio de producción debe reautorizar, deduplicar evento y comparar revisión atómicamente. No prueba concurrencia PostgreSQL multiconexión. Sin cambios de producción, permisos o mensajes.

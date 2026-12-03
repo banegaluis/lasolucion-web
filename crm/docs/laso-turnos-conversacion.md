@@ -79,3 +79,9 @@ Pruebas nuevas: calendario y fechas pasadas, corrección por texto/transcripció
 Activada RLS sin políticas públicas en sesiones y eventos del esquema privado propuesto. Se mantienen revocaciones PUBLIC y funciones SECURITY INVOKER. Las pruebas con roles sin privilegios demuestran que incluso conceder por accidente USAGE, SELECT, INSERT, UPDATE, DELETE y EXECUTE no permite leer ni modificar sesiones ajenas. No se prueba TRUNCATE ni roles propietarios/BYPASSRLS: RLS no protege contra esos privilegios.
 
 Tres escenarios nuevos con datos sintéticos en PGlite: acceso sin grants, grants accidentales de tabla, y ejecución accidental de reemplazar. Incluye control de conservación de la revisión. No desplegado ni concedido ningún permiso real. v37 continúa activa. Para producción falta definir el rol interno autorizado y sus políticas, integrar persistencia y confirmar órdenes en una única transacción; estas pruebas no sustituyen concurrencia multiconexión.
+
+## 03/12/2026 — Respuestas posteriores a persistencia (desarrollo)
+
+Nuevo adaptador guardarPasoTurno entre conversación y repositorio inyectado: entrega la pregunta/resumen sólo si el repositorio devuelve exactamente revisión anterior + 1. Conflicto o fallo no expone código recién generado ni datos del error. Confirmación validada no consume sesión por separado: devuelve requiere_transaccion sin intención ejecutable, porque falta unir consumo y orden en la misma transacción.
+
+28 pruebas de conversación/integración pasadas, incluidas tres nuevas con PGlite: revisión obsoleta, error al persistir y confirmación sin consumo independiente. No conectado al receptor v38; el repositorio de producción debe reautorizar, deduplicar evento y comparar revisión atómicamente. No prueba concurrencia PostgreSQL multiconexión. Sin cambios de producción, permisos o mensajes.

@@ -1,3 +1,4 @@
+import {guardarPasoTurno} from '../../supabase/functions/laso-privado/turnos-paso-persistido.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -82,6 +83,26 @@ test('sesión de turno con revisión SQL en entorno aislado',async t=>{
    assert.deepEqual(await leer(),base);
    assert.equal(hablar('CONFIRMAR TURNO '+base.sesion.codigo,(await leer()).sesion).estado,'intencion_validada');
    assert.ok(await guardar(base.revision,null));assert.equal((await leer()).sesion,null);
+  });
+
+  await t.test('respuesta del adaptador se publica sólo tras persistir la revisión',async()=>{
+   await reset();const base={revision:0,sesion:null};
+   const uno=await guardarPasoTurno({mensaje:{tipo:'texto',texto:'Agendame'},operador,base,ahora},x=>guardar(x.revision,x.sesion));
+   assert.equal(uno.estado,'faltantes');assert.equal(uno.revision,1);
+   assert.equal((await leer()).revision,1);
+   const tarde=await guardarPasoTurno({mensaje:{tipo:'texto',texto:'Agendame'},operador,base,ahora},x=>guardar(x.revision,x.sesion));
+   assert.equal(tarde.estado,'conflicto');assert.equal(tarde.revision,undefined);
+  });
+  await t.test('fallo al persistir no entrega resumen ni código generado',async()=>{
+   const base=await propuestaPersistida();
+   const r=await guardarPasoTurno({mensaje:{tipo:'texto',texto:'inicio: 11:00'},operador,base,ahora},async()=>{throw Error('contenido privado');});
+   assert.equal(r.estado,'error');assert.ok(!r.mensaje.includes('contenido privado'));assert.equal(r.sesion,undefined);assert.equal(r.intencion,undefined);
+   assert.deepEqual(await leer(),base);
+  });
+  await t.test('confirmación requiere transacción de orden y no consume sesión sola',async()=>{
+   const base=await propuestaPersistida();let llamadas=0;
+   const r=await guardarPasoTurno({mensaje:{tipo:'texto',texto:'CONFIRMAR TURNO '+base.sesion.codigo},operador,base,ahora},async()=>{llamadas++;});
+   assert.equal(r.estado,'requiere_transaccion');assert.equal(llamadas,0);assert.equal(r.intencion,undefined);assert.deepEqual(await leer(),base);
   });
  }finally{await db.close();}
 });
