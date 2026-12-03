@@ -9,9 +9,9 @@ test('repositorio de pasos de turno autorizado e idempotente',async t=>{
  for(const p of ['../concurrencia/esquema.sql','../concurrencia/autorizacion-desplegada.sql','../../supabase/propuestas/edicion-sesion.sql','../../supabase/propuestas/turno-sesion-autorizada.sql'])await db.exec(await readFile(new URL(p,import.meta.url),'utf8'));
  await db.query("insert into perfiles values($1,true,'activo','admin')",[operador.perfil_id]);
  await db.query("insert into bot_accesos values($1,$2,$3,true,ARRAY['agenda.registrar'],1)",[operador.acceso_id,operador.perfil_id,num]);
- for(const e of ['a','b','c','d','e'])await db.query("insert into bot_borradores values($1,$2,$3,1,$4,'texto','Agendame')",[e,operador.acceso_id,operador.perfil_id,num]);
+ for(const e of ['a','b','c','d','e','cancelar','atrasado','reiniciar','cancelar-viejo','rollback-cancelar'])await db.query("insert into bot_borradores values($1,$2,$3,1,$4,'texto','Agendame')",[e,operador.acceso_id,operador.perfil_id,num]);
  const sesion=conversarTurno({mensaje:{tipo:'texto',texto:'Agendame'},operador,ahora:new Date()}).sesion;
- const call=async(e,rev,s=sesion,n=num)=>(await db.query('select laso_edicion_privada.guardar_turno($1,1,$2,$3,$4) r',[n,e,rev,JSON.stringify(s)])).rows[0].r;
+ const call=async(e,rev,s=sesion,n=num)=>(await db.query('select laso_edicion_privada.guardar_turno($1,1,$2,$3,$4) r',[n,e,rev,s===null?null:JSON.stringify(s)])).rows[0].r;
  await t.test('número ajeno y evento inexistente no crean sesión',async()=>{
  assert.equal((await call('a',0,sesion,'+5493510000000')).estado,'denegado');assert.equal((await call('ausente',0)).estado,'evento_invalido');assert.equal((await db.query('select * from laso_edicion_privada.sesiones')).rows.length,0);
  });
@@ -33,6 +33,29 @@ test('repositorio de pasos de turno autorizado e idempotente',async t=>{
  });
  await t.test('perfil inyectado en sesión no puede persistirse',async()=>{
  assert.equal((await call('e',2,{...sesion,operador:{...operador,perfil_id:operador.acceso_id}})).estado,'sesion_invalida');
+ });
+ await t.test('cancelación conserva revisión y no permite resucitar el pedido con mensajes atrasados',async()=>{
+ assert.deepEqual(await call('cancelar',2,null),{estado:'guardada',revision:3});
+ assert.deepEqual(await call('cancelar',2,null),{estado:'guardada',revision:3,repetido:true});
+ assert.equal((await call('atrasado',2,sesion)).estado,'conflicto');
+ assert.equal((await call('a',0,sesion)).repetido,true);
+ const actual=(await db.query('select revision,sesion from laso_edicion_privada.sesiones')).rows[0];
+ assert.equal(Number(actual.revision),3);assert.equal(actual.sesion,null);
+ });
+ await t.test('reinicio después de cancelar admite otro contexto; una cancelación vieja no lo borra',async()=>{
+ const nueva={...sesion,creada:Date.now(),campos:{cliente:'Cliente sintético nuevo'}};
+ assert.deepEqual(await call('reiniciar',3,nueva),{estado:'guardada',revision:4});
+ assert.equal((await call('cancelar-viejo',2,null)).estado,'conflicto');
+ assert.equal((await call('cancelar',2,null)).repetido,true);
+ const actual=(await db.query('select revision,sesion from laso_edicion_privada.sesiones')).rows[0];
+ assert.equal(Number(actual.revision),4);assert.deepEqual(actual.sesion,nueva);
+ });
+ await t.test('rollback de cancelación restaura el contexto y permite reintentar el mismo evento',async()=>{
+ const antes=(await db.query('select sesion from laso_edicion_privada.sesiones')).rows[0].sesion;
+ await db.exec('begin');assert.equal((await call('rollback-cancelar',4,null)).revision,5);await db.exec('rollback');
+ assert.deepEqual((await db.query('select sesion from laso_edicion_privada.sesiones')).rows[0].sesion,antes);
+ assert.equal((await db.query("select * from laso_edicion_privada.eventos_turno where evento_id='rollback-cancelar'")).rows.length,0);
+ assert.deepEqual(await call('rollback-cancelar',4,null),{estado:'guardada',revision:5});
  });
  }finally{await db.close();}
 });

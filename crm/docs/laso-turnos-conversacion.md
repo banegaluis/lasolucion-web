@@ -99,3 +99,12 @@ Nuevo SQL turno-sesion-autorizada.sql: valida número privado, permiso agenda.re
 7 pruebas aisladas pasadas con autorización SQL y sesiones del conversador: denegación, idempotencia, conflicto, revocación, rollback conjunto e identidad inyectada. Error de variable SQL detectado y corregido durante pruebas.
 
 No desplegado ni integrado al webhook; v38 sigue activa. SECURITY INVOKER, esquema privado, RLS y sin grants nuevos. El prototipo reutiliza almacenamiento de edición sólo en pruebas: separar dominios antes de conectar ambos flujos. Faltan pruebas multiconexión, cancelación/reinicio, política del rol interno, procedencia de audio persistida y confirmación/orden en transacción única. No tratar este borrador como migración lista. Sin datos reales ni mensajes.
+
+
+### Cancelación y reinicio de agenda: regresión aislada (03/12/2026)
+
+Se agregaron tres escenarios SQL al repositorio autorizado de pasos: cancelación idempotente con mensajes atrasados, reinicio tras cancelación y rollback de cancelación con reintento. La cancelación debe enviarse como SQL NULL, no como el valor JSON `null`; el adaptador de pruebas ahora preserva esa distinción. El registro de sesión conserva su revisión aunque ya no tenga contenido, evitando que un paso viejo reactive el pedido o una cancelación vieja borre el nuevo.
+
+La reproducción de un evento devuelve su resultado histórico y no indica que ese contexto siga vigente; el receptor futuro debe descartar respuestas de revisiones superadas. No se integró todavía el receptor ni se desplegó esta propuesta. Sigue pendiente separar almacenamiento de alta/edición y unir confirmación exacta con creación de orden en una transacción autorizada. Las pruebas usan PGlite aislado; no acreditan concurrencia multiconexión ni WhatsApp real. Producción verificada en v38 ACTIVE, sin cambios de conexión, CRM o datos reales.
+
+Validación de esta revisión: 506 pruebas pasadas, 0 fallidas; incluye 10 pruebas del repositorio autorizado (contenedor y nueve casos). Sin pruebas reales de WhatsApp ni nuevas escrituras en producción.
