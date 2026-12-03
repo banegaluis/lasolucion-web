@@ -30,6 +30,8 @@ export function pedidoTurno(raw,now=new Date()){
  const hora=s=>{const m=s.match(/^(\d{1,2}):(\d{2})$/);return m&&+m[1]<24&&+m[2]<60?m[1].padStart(2,'0')+':'+m[2]:null;};
  const inicio=hora(vals.inicio),fin=hora(vals.fin);
  if(!inicio||!fin||fin<=inicio||vals.trabajo.length<3||vals.trabajo.length>180||vals.cliente.length>150||vals.direccion.length>250)return {tipo:'invalido'};
+ const actual=fechaLocal(now);
+ if(fecha===actual.dia&&inicio<=actual.hora.slice(0,5))return {tipo:'pasado'};
  return {tipo:'preparar',cliente:vals.cliente,direccion:vals.direccion,titulo:vals.trabajo,fecha,inicio,fin};
 }
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
@@ -44,6 +46,7 @@ export async function gestionarTurno(c,m,p,rest){
   const campo=CAMPOS_TURNO.includes(p.campo)?(p.campo==='direccion'?'dirección':p.campo):'un dato';
   return 'Indicás '+campo+' más de una vez. Reenviá el pedido completo con un solo valor por campo. No preparé ni registré el turno.';
  }
+ if(p.tipo==='pasado')return 'La hora de inicio ya pasó o coincide con el minuto actual. Indicame una fecha y hora futuras; no preparé ni registré el turno.';
  if(p.tipo==='invalido')return ayuda;
  if(p.tipo==='confirmar'){
   if(!confirmacionExacta(m,p.codigo,false))return 'Por seguridad, escribí CONFIRMAR '+p.codigo+' como mensaje de texto.';

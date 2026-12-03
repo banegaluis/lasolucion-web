@@ -23,3 +23,11 @@ Siguiente etapa: extracción conservadora y borrador de sesión autorizado, con 
 Se reprodujo que el parser estructurado elegía silenciosamente el último valor cuando un campo aparecía dos veces. Ahora devuelve `ambiguo` con el nombre del campo y pide reenviar un único valor antes de preparar o registrar. Se rechazan también repeticiones idénticas y vacías; una etiqueta vacía única continúa siendo un faltante. La respuesta no reproduce datos privados.
 
 Dos pruebas nuevas fallaron antes de la corrección y pasan después: recorren los seis campos con valores iguales, distintos y vacíos, y dirección con tildes/mayúsculas. La batería local completa aprobó 455 pruebas, cero fallos. Sin despliegue, consultas a clientes reales ni mensajes; v35 seguía ACTIVE al consultar metadatos. No se alteró la ruta de confirmación exacta.
+
+## Inicio de hoy ya transcurrido (03/12/2026)
+
+Se reprodujo que el parser preparaba un turno de hoy aunque su hora de inicio ya hubiera pasado. Ahora compara día y minuto con `fechaLocal` de Córdoba y devuelve `pasado` antes de consultar identidades o crear la confirmación. La respuesta pide una fecha/hora futura. Rechaza también el minuto actual, porque el turno se expresa sin segundos. Conserva horarios futuros y el día local cuando UTC ya pasó a la fecha siguiente.
+
+La definición SQL local auditada ya contiene el rechazo de fecha+inicio vencidos; la consulta de metadatos de producción verificó presencia de esa comparación y de America/Argentina/Cordoba, sin invocar la RPC ni cambiarla. Esta mejora es validación temprana y no reemplaza el control transaccional al confirmar.
+
+Una prueba nueva reprodujo el fallo antes del arreglo; otra cubre minuto siguiente y cruce UTC. Batería completa ejecutada: 468 aprobadas, cero fallos. v35 seguía ACTIVE; no se desplegó, envió mensajes ni alteró datos reales. El adaptador conversacional también revalida mediante este parser, aunque todavía no está integrado al receptor persistente.

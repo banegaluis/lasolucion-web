@@ -392,3 +392,7 @@ El parser pide aclaración ante campos duplicados y deja de elegir silenciosamen
 ### Laso — aclaración de horarios nocturnos (03/12/2026, desarrollo)
 
 Evita interpretar «una de la noche» como 13:00. Pide aclaración para una a seis de la noche y descarta el código pendiente ante una corrección ambigua, sin inferir fecha. Dos regresiones verificadas; batería completa de 466 pruebas aprobadas. Sin activación en WhatsApp. Ver [conversación de turnos](laso-turnos-conversacion.md).
+
+### Laso — rechazar preparación de horarios pasados (03/12/2026, desarrollo)
+
+El parser pide una hora futura si el inicio de hoy ya pasó o coincide con el minuto actual, usando la zona de Córdoba. Evita preparar una confirmación que luego vencería en SQL. 468 pruebas locales aprobadas; sin despliegue. Ver [turnos y faltantes](laso-turnos-faltantes.md).

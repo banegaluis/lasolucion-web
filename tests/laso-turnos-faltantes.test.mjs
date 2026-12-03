@@ -52,3 +52,19 @@ test('campos repetidos nunca se resuelven eligiendo el último valor',async()=>{
 test('dirección repetida con tilde o mayúsculas también pide aclaración',()=>{
  for(const campo of ['DIRECCIÓN','Dirección','direccion'])assert.deepEqual(pedidoTurno(mensaje()+'\n'+campo+': Otro domicilio',now),{tipo:'ambiguo',campo:'direccion'});
 });
+
+test('hoy con inicio pasado o en el minuto actual no prepara turno',async()=>{
+ // 18:00 UTC corresponde a las 15:00 de Córdoba.
+ for(const inicio of ['10:00','15:00']){
+  const texto=mensaje().replace('fecha: mañana','fecha: hoy').replace('inicio: 10:00','inicio: '+inicio).replace('fin: 12:00','fin: 17:00');
+  const p=pedidoTurno(texto,now);assert.equal(p.tipo,'pasado');
+  assert.match(await gestionarTurno({}, {},p,sinEscritura),/ya pasó/);
+ }
+});
+test('inicio futuro de hoy se admite y usa el día local al cruzar UTC',()=>{
+ const texto=mensaje().replace('fecha: mañana','fecha: hoy').replace('inicio: 10:00','inicio: 15:01').replace('fin: 12:00','fin: 17:00');
+ assert.equal(pedidoTurno(texto,now).tipo,'preparar');
+ const nocturno=texto.replace('15:01','23:45').replace('17:00','23:59');
+ const p=pedidoTurno(nocturno,new Date('2026-12-03T02:30:00Z'));
+ assert.equal(p.tipo,'preparar');assert.equal(p.fecha,'2026-12-02');
+});
