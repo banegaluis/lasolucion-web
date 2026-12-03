@@ -28,6 +28,8 @@ export function extraerMensajes(payload,phoneId){
       if(typeof texto!=='string'||texto.trim().length===0||texto.length>2000)continue;
       salida.push({evento_id:m.id,numero,recibidoMeta:Number(m.timestamp),tipo:'texto',texto:texto.trim(),media_id:null,estado:'pendiente_revision'});
     }else if(m.type==='audio'){
+      // Un audio reenviado no constituye una instrucción privada del operador.
+      if(['forwarded','frequently_forwarded'].some(k=>m.context?.[k]!==undefined&&m.context[k]!==false))continue;
       const mediaId=m.audio?.id;
       if(typeof mediaId!=='string'||!ID.test(mediaId))continue;
       salida.push({evento_id:m.id,numero,recibidoMeta:Number(m.timestamp),tipo:'audio',texto:null,media_id:mediaId,estado:'audio_sin_transcribir'});

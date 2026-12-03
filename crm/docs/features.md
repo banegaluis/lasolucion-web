@@ -424,3 +424,11 @@ Pruebas nuevas: calendario y fechas pasadas, corrección por texto/transcripció
 Activada RLS sin políticas públicas en sesiones y eventos del esquema privado propuesto. Se mantienen revocaciones PUBLIC y funciones SECURITY INVOKER. Las pruebas con roles sin privilegios demuestran que incluso conceder por accidente USAGE, SELECT, INSERT, UPDATE, DELETE y EXECUTE no permite leer ni modificar sesiones ajenas. No se prueba TRUNCATE ni roles propietarios/BYPASSRLS: RLS no protege contra esos privilegios.
 
 Tres escenarios nuevos con datos sintéticos en PGlite: acceso sin grants, grants accidentales de tabla, y ejecución accidental de reemplazar. Incluye control de conservación de la revisión. No desplegado ni concedido ningún permiso real. v37 continúa activa. Para producción falta definir el rol interno autorizado y sus políticas, integrar persistencia y confirmar órdenes en una única transacción; estas pruebas no sustituyen concurrencia multiconexión.
+
+## 03/12/2026 — Audios reenviados, v38
+
+El receptor omite audios con context.forwarded o context.frequently_forwarded presentes y distintos de false. No los guarda, descarga, transcribe ni utiliza como instrucciones. Sin marca de reenvío o con false conserva compatibilidad. No identifica al hablante: un audio descargado y vuelto a subir puede carecer de marca, limitación explícita.
+
+482 pruebas pasadas, incluidas tres nuevas de omisión, compatibilidad y conservación del resto del lote. v38 ACTIVE y fuente recuperada idéntica al paquete. No enviamos mensajes de prueba ni modificamos datos reales. Único cambio desplegado: core.mjs; sin cambios de secretos, envío, SQL ni permisos.
+
+Rollback: paquete de v37 en commit 0572b71e4e2f472d5d6a76838cbb90285b1dd708, supabase/releases/agenda-inmediata (js/mjs). Sin validación con un reenvío real en esta ejecución. La omisión no envía aviso por WhatsApp.

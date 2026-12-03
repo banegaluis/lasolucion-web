@@ -47,3 +47,11 @@ Receptor v37 ACTIVE y fuente recuperada idéntica al paquete probado. Inicio y f
 472 pruebas pasadas; prueba del paquete completo repetida con horas habladas y red sustituida. Cero mensajes externos o registros reales de prueba. No probado por WhatsApp real en esta ejecución. Aún exige seis campos en un solo mensaje y cliente/domicilio existentes; no incorpora continuidad conversacional.
 
 Rollback: paquete de v36 en commit 8c248b77d6704847b4a42869d5a9898a09382b21, directorio supabase/releases/agenda-inmediata (solo archivos js/mjs). No cambia SQL, permisos, secretos ni envío.
+
+## 03/12/2026 — Audios reenviados, v38
+
+El receptor omite audios con context.forwarded o context.frequently_forwarded presentes y distintos de false. No los guarda, descarga, transcribe ni utiliza como instrucciones. Sin marca de reenvío o con false conserva compatibilidad. No identifica al hablante: un audio descargado y vuelto a subir puede carecer de marca, limitación explícita.
+
+482 pruebas pasadas, incluidas tres nuevas de omisión, compatibilidad y conservación del resto del lote. v38 ACTIVE y fuente recuperada idéntica al paquete. No enviamos mensajes de prueba ni modificamos datos reales. Único cambio desplegado: core.mjs; sin cambios de secretos, envío, SQL ni permisos.
+
+Rollback: paquete de v37 en commit 0572b71e4e2f472d5d6a76838cbb90285b1dd708, supabase/releases/agenda-inmediata (js/mjs). Sin validación con un reenvío real en esta ejecución. La omisión no envía aviso por WhatsApp.
