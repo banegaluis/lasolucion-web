@@ -476,3 +476,11 @@ Dos escenarios de integración añadidos: domicilio incorrecto se resuelve con u
 
 ### v42 — Inicio con saludo natural (03/12/2026)
 «hola laso agéndame un turno» inicia las preguntas de agenda en texto y transcripción. Admite coma, tilde y puntuación final; no extrae un cliente de la frase ni trata el pedido únicamente como saludo. 519 pruebas locales pasadas, incluyendo el webhook firmado con la frase exacta del usuario. v42 ACTIVE y sus 11 archivos verificados contra el paquete probado. No se enviaron mensajes reales ni se alteró configuración Meta.
+
+
+### Corrección de permiso de bloqueo — v42 (03/12/2026)
+El primer uso real reportó el mensaje genérico de error. Se reprodujo en producción con `SET LOCAL ROLE service_role` y sólo lectura: SQLSTATE 42501, falta de UPDATE requerido por FOR SHARE en bot_accesos. Las pruebas anteriores ejecutaban el flujo como dueño de las tablas y no detectaron esta diferencia. No había sesiones ni pasos persistidos y no se prepararon turnos en la ventana auditada.
+Se aplicó `laso_agenda_bloqueo_columna_minima`: UPDATE limitado a updated_at, sin permiso sobre id, número, perfil, activo, permisos ni versión. No se modificaron valores ni se elevó la RPC a SECURITY DEFINER. Esta autorización permite modificar la marca temporal al rol interno; el flujo usa únicamente el bloqueo. Rollback documentado en agenda-permiso-bloqueo.sql.
+Prueba añadida: reproduce 42501 bajo service_role, aplica el permiso de columna, obtiene estado ok y verifica seis columnas de autorización no editables. 14 pruebas de integración pasadas. La misma lectura de producción bajo el rol real devuelve ok después de aplicar la migración. Continúa receptor v42; no hubo mensajes de prueba ni creación de registros reales. Falta corroborar el intercambio real de WhatsApp posterior a esta corrección.
+
+La revisión completa detectó el mismo requisito FOR SHARE en clientes y direcciones_clientes; se aplicó UPDATE limitado a updated_at también en esas dos tablas. No permite editar nombres, domicilios ni autorización. Se amplió la integración aislada al rol interno con permisos de columnas: preparación y confirmación completas pasadas. Total de esta batería: 15 pruebas pasadas. En producción, lectura de sesión y consulta de bloqueo de identidad sin coincidencias verificadas bajo service_role; cero escrituras de negocio de prueba.

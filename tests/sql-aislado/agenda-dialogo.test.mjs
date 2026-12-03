@@ -138,6 +138,32 @@ test('diálogo de agenda con PostgreSQL aislado y confirmación real de la RPC',
  assert.match(await send('Hola Laso, agéndame un turno.','audio'),/qué cliente/i);
  await send('cancelar');
  });
+ await t.test('rol de producción: bloqueo exige permiso de columna sin permitir editar autorización',async()=>{
+ await db.exec('alter table bot_accesos add updated_at timestamptz; grant select on bot_accesos,perfiles,bot_borradores to service_role; grant update on perfiles to service_role');
+ const m=await mensaje('Agendame');const q={p_numero:m.numero,p_version:1,p_evento:m.evento_id,p_accion:'leer'};
+ await db.exec('set role service_role');
+ await assert.rejects(rpc(c,'rpc/laso_agenda_conversar',q),e=>e.code==='42501');
+ await db.exec('reset role; grant update(updated_at) on bot_accesos to service_role; set role service_role');
+ assert.equal((await rpc(c,'rpc/laso_agenda_conversar',q)).estado,'ok');
+ for(const col of ['activo','version','permisos','numero','perfil_id','id'])assert.equal((await db.query("select has_column_privilege('service_role','bot_accesos',$1,'UPDATE') permitido",[col])).rows[0].permitido,false);
+ await db.exec('reset role');
+ });
+ await t.test('rol interno prepara y confirma con permisos de columnas y bloqueos limitados',async()=>{
+ await db.exec(`alter table clientes add updated_at timestamptz;alter table direcciones_clientes add updated_at timestamptz;
+ grant select(id,nombre_completo,activo) on clientes to service_role;
+ grant select(id,cliente_id,alias,direccion_completa,activo) on direcciones_clientes to service_role;
+ grant insert on bot_borradores to service_role;
+ grant select,insert on laso_turnos_confirmacion to service_role;grant update(orden_id) on laso_turnos_confirmacion to service_role;
+ grant select(id,numero_orden,titulo,fecha_programada,hora_inicio,hora_fin,estado) on ordenes to service_role;
+ grant insert(cliente_id,direccion_cliente_id,titulo,fecha_programada,hora_inicio,hora_fin,estado,created_by,direccion_snapshot) on ordenes to service_role;
+ grant usage on sequence ordenes_numero_orden_seq to service_role;set role service_role`);
+ const pedido='Agendame; cliente: Cliente Sintético; dirección: Casa; trabajo: Reparación sintética; fecha: mañana; inicio: 21:00; fin: 22:00';
+ await assert.rejects(send(pedido),e=>e.code==='42501');
+ await db.exec('reset role;grant update(updated_at) on clientes,direcciones_clientes to service_role;set role service_role');
+ const body=await send(pedido);assert.match(body,/Turno preparado/);
+ const codigo=body.match(/CONFIRMAR ([a-f0-9]{8})/)[1];assert.match(await send('CONFIRMAR '+codigo),/registrado correctamente/);
+ assert.equal(await count(),5);await db.exec('reset role');
+ });
  await t.test('rol público no puede leer sesión ni ejecutar la RPC',async()=>{
  await db.exec('set role anon');await assert.rejects(db.query('select * from laso_agenda_privada.sesiones'));await assert.rejects(db.query("select laso_agenda_conversar('+5493512143961',1,'x','leer')"));await db.exec('reset role');
  });
