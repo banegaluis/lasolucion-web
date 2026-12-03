@@ -55,3 +55,9 @@ El receptor omite audios con context.forwarded o context.frequently_forwarded pr
 482 pruebas pasadas, incluidas tres nuevas de omisión, compatibilidad y conservación del resto del lote. v38 ACTIVE y fuente recuperada idéntica al paquete. No enviamos mensajes de prueba ni modificamos datos reales. Único cambio desplegado: core.mjs; sin cambios de secretos, envío, SQL ni permisos.
 
 Rollback: paquete de v37 en commit 0572b71e4e2f472d5d6a76838cbb90285b1dd708, supabase/releases/agenda-inmediata (js/mjs). Sin validación con un reenvío real en esta ejecución. La omisión no envía aviso por WhatsApp.
+
+## 03/12/2026 — Validación HTTP aislada de reenvíos v38
+
+Nueva prueba del handler completo con carga de audio sintética y firma HMAC local. Cubre forwarded, frequently_forwarded, combinación de marcas, tipos malformados, firma incorrecta y ausencia de identificadores privados en diagnósticos. En todos los reenvíos, cero llamadas a fetch: no hay autorización remota, guardado, descarga, transcripción ni envío. Firma inválida devuelve 403; reenvío firmado devuelve 200 sin recibidos. No se simula una respuesta de Meta como evidencia real.
+
+11 pruebas pasadas entre este conjunto, extracción de reenvíos y agenda del paquete. Fuente local cotejada con los nueve archivos recuperados del receptor v38 ACTIVE. No hay nuevo despliegue ni cambio de funcionalidad. Sigue pendiente validar comportamiento real de metadatos de reenvío y completar persistencia conversacional.
