@@ -31,3 +31,11 @@ Se reprodujo que el parser preparaba un turno de hoy aunque su hora de inicio ya
 La definición SQL local auditada ya contiene el rechazo de fecha+inicio vencidos; la consulta de metadatos de producción verificó presencia de esa comparación y de America/Argentina/Cordoba, sin invocar la RPC ni cambiarla. Esta mejora es validación temprana y no reemplaza el control transaccional al confirmar.
 
 Una prueba nueva reprodujo el fallo antes del arreglo; otra cubre minuto siguiente y cruce UTC. Batería completa ejecutada: 468 aprobadas, cero fallos. v35 seguía ACTIVE; no se desplegó, envió mensajes ni alteró datos reales. El adaptador conversacional también revalida mediante este parser, aunque todavía no está integrado al receptor persistente.
+
+## 03/12/2026 — Agenda inmediata, receptor v36
+
+Desplegado y fuente recuperada verificada: v36 ACTIVE. Paquete en supabase/releases/agenda-inmediata, basado exclusivamente en v35; solo cambian mensajes de ayuda y turnos-confirmacion.mjs. Respaldo completo v35 para reversión. Sin cambios de credenciales, Meta, envío ni SQL.
+
+Turnos para clientes y domicilios existentes: pedido completo en un mensaje, resumen exacto y CONFIRMAR código por escrito. Preguntas específicas de faltantes; rechazo de campos duplicados, inicio pasado y lecturas de identidad incompletas. No incorpora sesiones conversacionales ni eventos personales sin cliente.
+
+Validación: 46 pruebas de módulos y transacciones aisladas, más 1 del paquete completo con red sustituida (preparar/confirmar, HMAC inválido y remitente ajeno). No se creó un turno real ni se envió un WhatsApp; falta validación de un pedido real autorizado.

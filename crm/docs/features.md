@@ -396,3 +396,11 @@ Evita interpretar «una de la noche» como 13:00. Pide aclaración para una a se
 ### Laso — rechazar preparación de horarios pasados (03/12/2026, desarrollo)
 
 El parser pide una hora futura si el inicio de hoy ya pasó o coincide con el minuto actual, usando la zona de Córdoba. Evita preparar una confirmación que luego vencería en SQL. 468 pruebas locales aprobadas; sin despliegue. Ver [turnos y faltantes](laso-turnos-faltantes.md).
+
+## 03/12/2026 — Agenda inmediata, receptor v36
+
+Desplegado y fuente recuperada verificada: v36 ACTIVE. Paquete en supabase/releases/agenda-inmediata, basado exclusivamente en v35; solo cambian mensajes de ayuda y turnos-confirmacion.mjs. Respaldo completo v35 para reversión. Sin cambios de credenciales, Meta, envío ni SQL.
+
+Turnos para clientes y domicilios existentes: pedido completo en un mensaje, resumen exacto y CONFIRMAR código por escrito. Preguntas específicas de faltantes; rechazo de campos duplicados, inicio pasado y lecturas de identidad incompletas. No incorpora sesiones conversacionales ni eventos personales sin cliente.
+
+Validación: 46 pruebas de módulos y transacciones aisladas, más 1 del paquete completo con red sustituida (preparar/confirmar, HMAC inválido y remitente ajeno). No se creó un turno real ni se envió un WhatsApp; falta validación de un pedido real autorizado.
