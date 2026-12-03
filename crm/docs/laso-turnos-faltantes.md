@@ -39,3 +39,11 @@ Desplegado y fuente recuperada verificada: v36 ACTIVE. Paquete en supabase/relea
 Turnos para clientes y domicilios existentes: pedido completo en un mensaje, resumen exacto y CONFIRMAR código por escrito. Preguntas específicas de faltantes; rechazo de campos duplicados, inicio pasado y lecturas de identidad incompletas. No incorpora sesiones conversacionales ni eventos personales sin cliente.
 
 Validación: 46 pruebas de módulos y transacciones aisladas, más 1 del paquete completo con red sustituida (preparar/confirmar, HMAC inválido y remitente ajeno). No se creó un turno real ni se envió un WhatsApp; falta validación de un pedido real autorizado.
+
+## 03/12/2026 — Horas habladas en pedidos completos, v37
+
+Receptor v37 ACTIVE y fuente recuperada idéntica al paquete probado. Inicio y fin aceptan, por ejemplo, «tres y media de la tarde» y «cinco de la tarde», mostrando 15:30–17:00 en el resumen. Reutiliza hora-conversacion.mjs; no hay llamadas nuevas a modelos. Horas ambiguas y comandos adicionales se rechazan. Confirmación escrita y RPC transaccional existentes sin cambios.
+
+472 pruebas pasadas; prueba del paquete completo repetida con horas habladas y red sustituida. Cero mensajes externos o registros reales de prueba. No probado por WhatsApp real en esta ejecución. Aún exige seis campos en un solo mensaje y cliente/domicilio existentes; no incorpora continuidad conversacional.
+
+Rollback: paquete de v36 en commit 8c248b77d6704847b4a42869d5a9898a09382b21, directorio supabase/releases/agenda-inmediata (solo archivos js/mjs). No cambia SQL, permisos, secretos ni envío.

@@ -1,3 +1,4 @@
+import {interpretarHoraConversacion} from './hora-conversacion.mjs';
 import {confirmacionExacta} from './confirmacion-exacta.mjs';
 import {fechaLocal} from './agenda-consulta.mjs';
 const CAMPOS_TURNO=['cliente','direccion','trabajo','fecha','inicio','fin'];
@@ -27,7 +28,7 @@ export function pedidoTurno(raw,now=new Date()){
  if(faltantes.length)return {tipo:'faltantes',faltantes};
  const fecha=normalizarFechaTurno(vals.fecha,now);
  if(!fecha)return {tipo:'invalido'};
- const hora=s=>{const m=s.match(/^(\d{1,2}):(\d{2})$/);return m&&+m[1]<24&&+m[2]<60?m[1].padStart(2,'0')+':'+m[2]:null;};
+ const hora=interpretarHoraConversacion;
  const inicio=hora(vals.inicio),fin=hora(vals.fin);
  if(!inicio||!fin||fin<=inicio||vals.trabajo.length<3||vals.trabajo.length>180||vals.cliente.length>150||vals.direccion.length>250)return {tipo:'invalido'};
  const actual=fechaLocal(now);

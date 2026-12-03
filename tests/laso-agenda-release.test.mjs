@@ -20,7 +20,7 @@ test('paquete de producción prepara y confirma turno; bloquea ajenos y firma in
  assert.equal((await send('Agendame','5493510000000')).status,200);assert.equal(calls,0);
  assert.equal((await send('Agendame',undefined,false)).status,403);assert.equal(calls,0);
  await send('Agendame');assert.match(replies.at(-1),/Me falta precisar/);assert.equal(writes.length,0);
- await send('Agendame; cliente: Cliente Sintético; dirección: Taller; trabajo: Revisión; fecha: mañana; inicio: 10:00; fin: 11:00');assert.match(replies.at(-1),/todavía no registrado/);assert.equal(writes.length,1);
+ await send('Agendame; cliente: Cliente Sintético; dirección: Taller; trabajo: Revisión; fecha: mañana; inicio: tres y media de la tarde; fin: cinco de la tarde');assert.match(replies.at(-1),/todavía no registrado/);assert.equal(writes.length,1);assert.equal(draft.inicio,'15:30');assert.equal(draft.fin,'17:00');assert.match(replies.at(-1),/15:30 a 17:00/);
  await send('CONFIRMAR '+draft.codigo);assert.match(replies.at(-1),/Orden #123/);assert.equal(writes.length,2);
  }finally{globalThis.fetch=original.fetch;globalThis.Deno=original.Deno;}
 });
