@@ -91,3 +91,11 @@ Nuevo adaptador guardarPasoTurno entre conversación y repositorio inyectado: en
 Corregido el adaptador: un rechazo del conversador por identidad inválida devolvía sesión null y podía llegar al repositorio como descarte. Ahora valida identidad y pertenencia/versión de la sesión antes de llamar a guardar; tampoco interpreta una lectura incompleta sin campo sesion como sesión vacía. Reutiliza validadores del conversador. La autorización vigente sigue siendo responsabilidad del repositorio transaccional.
 
 32 pruebas pasadas de identidad, conversación y persistencia SQL aislada. Cuatro pruebas nuevas: identidad inválida, sesión de otro perfil/acceso/versión, lectura incompleta y cancelación propia. No desplegado: v38 permanece activa; el adaptador aún no está integrado al receptor. No modifica datos reales ni permisos ni envía mensajes.
+
+## 03/12/2026 — Repositorio autorizado para pasos de turno (prototipo)
+
+Nuevo SQL turno-sesion-autorizada.sql: valida número privado, permiso agenda.registrar, versión y evento de texto persistido. Mantiene bloqueos compartidos de acceso/perfil durante la transacción; valida pertenencia de sesión, tamaño y vencimiento de 15 minutos. Deduplica evento con contenido exacto y guarda resultado junto con revisión CAS; un reintento idéntico no avanza dos veces. Rechaza reutilización con otro contenido, revisión obsoleta y renovación implícita del vencimiento.
+
+7 pruebas aisladas pasadas con autorización SQL y sesiones del conversador: denegación, idempotencia, conflicto, revocación, rollback conjunto e identidad inyectada. Error de variable SQL detectado y corregido durante pruebas.
+
+No desplegado ni integrado al webhook; v38 sigue activa. SECURITY INVOKER, esquema privado, RLS y sin grants nuevos. El prototipo reutiliza almacenamiento de edición sólo en pruebas: separar dominios antes de conectar ambos flujos. Faltan pruebas multiconexión, cancelación/reinicio, política del rol interno, procedencia de audio persistida y confirmación/orden en transacción única. No tratar este borrador como migración lista. Sin datos reales ni mensajes.
