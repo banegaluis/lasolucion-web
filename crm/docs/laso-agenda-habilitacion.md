@@ -28,3 +28,7 @@ Estado verificado: migración `laso_agenda_conversacional_privada` aplicada; rec
 ### v41 — Recuperación de identidad en conversación (03/12/2026)
 Si el CRM no resuelve un domicilio único, la conversación vuelve a esperar ese dato y acepta el alias como respuesta libre. Si no resuelve el cliente, elimina también el domicilio dependiente y pide ambos nuevamente. Conserva trabajo, fecha, horas y vencimiento original; descarta códigos y resúmenes previos. La invalidez de identidades no crea ninguna orden ni elige entre homónimos.
 Dos escenarios de integración añadidos: domicilio incorrecto se resuelve con una respuesta libre; cliente incorrecto, con dos. 518 pruebas locales pasadas (0 fallidas). Desplegada v41 ACTIVE y verificados sus 11 archivos contra el paquete probado. Sin cambios SQL, de conexión Meta, credenciales, destino ni interfaz CRM; sin mensajes reales ni datos de prueba en producción. Continúan pendientes WhatsApp real y prueba multiconexión, bloqueada por sockets del entorno en la ejecución anterior.
+
+
+### v42 — Inicio con saludo natural (03/12/2026)
+«hola laso agéndame un turno» inicia las preguntas de agenda en texto y transcripción. Admite coma, tilde y puntuación final; no extrae un cliente de la frase ni trata el pedido únicamente como saludo. 519 pruebas locales pasadas, incluyendo el webhook firmado con la frase exacta del usuario. v42 ACTIVE y sus 11 archivos verificados contra el paquete probado. No se enviaron mensajes reales ni se alteró configuración Meta.

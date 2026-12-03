@@ -98,7 +98,7 @@ test('diálogo de agenda con PostgreSQL aislado y confirmación real de la RPC',
  };
  try{
   await import('../../supabase/releases/agenda-conversacional/index.js');
-  for(const text of ['Agendame','Cliente Sintético','Casa','Reparación sintética','mañana','17:00','18:00'])assert.equal((await http(text)).status,200);
+  for(const text of ['hola laso agéndame un turno','Cliente Sintético','Casa','Reparación sintética','mañana','17:00','18:00'])assert.equal((await http(text)).status,200);
   assert.match(replies[4],/hora empieza/i);
   const codigo=replies.at(-1).match(/CONFIRMAR ([a-f0-9]{8})/)[1];
   assert.equal((await http('CONFIRMAR '+codigo)).status,200);assert.match(replies.at(-1),/registrado correctamente/);assert.equal(await count(),4);
@@ -133,6 +133,10 @@ test('diálogo de agenda con PostgreSQL aislado y confirmación real de la RPC',
  await send('Agendame; cliente: Inexistente; dirección: Casa; trabajo: Reparación sintética; fecha: mañana; inicio: 19:00; fin: 20:00');
  assert.match(await send('Cliente Sintético'),/domicilio/i);
  assert.match(await send('Casa'),/Turno preparado/);assert.equal(await count(),4);await send('cancelar');
+ });
+ await t.test('saludo y pedido breve por audio inician preguntas sin inferir cliente',async()=>{
+ assert.match(await send('Hola Laso, agéndame un turno.','audio'),/qué cliente/i);
+ await send('cancelar');
  });
  await t.test('rol público no puede leer sesión ni ejecutar la RPC',async()=>{
  await db.exec('set role anon');await assert.rejects(db.query('select * from laso_agenda_privada.sesiones'));await assert.rejects(db.query("select laso_agenda_conversar('+5493512143961',1,'x','leer')"));await db.exec('reset role');

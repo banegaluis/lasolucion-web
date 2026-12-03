@@ -3,6 +3,7 @@ import {conversarTurno,reabrirDatoTurno} from './turnos-conversacion.mjs';
 import {pedidoTurno,gestionarTurno} from './turnos-confirmacion.mjs';
 const conflicto='El pedido cambió mientras procesaba el mensaje. No confirmé ningún turno. Reenviá el último dato o escribí Agendame para empezar de nuevo.';
 export async function dialogarAgenda(c,m,texto,rest,ahora=new Date()){
+ texto=normalizarInicioAgenda(texto);
  const args={p_numero:m.numero,p_version:m.version_acceso,p_evento:m.evento_id};
  const rpc=async extra=>{
   const r=await rest(c,'rpc/laso_agenda_conversar',{...args,...extra});
@@ -42,4 +43,10 @@ export async function dialogarAgenda(c,m,texto,rest,ahora=new Date()){
   if(!guardado)await guardar(null);
   return body?.replace('Válido por 30 minutos.','Válido hasta 15 minutos desde que empezaste este pedido.');
  }catch(e){if(e.message==='conflicto_sesion')return conflicto;throw e;}
+}
+
+export function normalizarInicioAgenda(texto){
+ const t=texto.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ if(/^(?:hola[ ,]+)?(?:laso[ ,]+)?(?:agendame|agendar|anotame|programame)(?:\s+un\s+turno)?[.!?]*$/i.test(t))return 'Agendame';
+ return texto;
 }
