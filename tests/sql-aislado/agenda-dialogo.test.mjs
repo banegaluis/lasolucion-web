@@ -110,6 +110,17 @@ test('diálogo de agenda con PostgreSQL aislado y confirmación real de la RPC',
   assert.match(replies[4],/hora empieza/i);
   const codigo=replies.at(-1).match(/CONFIRMAR ([a-f0-9]{8})/)[1];
   assert.equal((await http('CONFIRMAR '+codigo)).status,200);assert.match(replies.at(-1),/registrado correctamente/);assert.equal(await count(),4);
+  for(const texto of ['Agendame','Cliente Sintético','Casa','Reparación sintética','mañana','19:00','20:00'])assert.equal((await http(texto)).status,200);
+  const descartado=replies.at(-1).match(/CONFIRMAR ([a-f0-9]{8})/)[1];
+  const antesCancel=replies.length;
+  assert.equal((await http('cancelá el pedido','5493510000000')).status,200);
+  assert.equal((await http('cancelá el pedido','5493512143961',false)).status,403);
+  assert.equal(replies.length,antesCancel);
+  assert.equal((await db.query('select vigente from laso_agenda_privada.codigos where codigo=$1',[descartado])).rows[0].vigente,true);
+  assert.equal((await http('Laso, cancelá el turno.')).status,200);
+  assert.match(replies.at(-1),/No cancelé ni modifiqué turnos ya registrados/);
+  assert.equal((await http('CONFIRMAR '+descartado)).status,200);
+  assert.match(replies.at(-1),/no es válida/);assert.equal(await count(),4);
   const n=replies.length;assert.equal((await http('Agendame','5493510000000')).status,200);assert.equal(replies.length,n);
   assert.equal((await http('Agendame','5493512143961',false)).status,403);assert.equal(replies.length,n);
  }finally{globalThis.Deno=prevDeno;console.info=prevInfo;console.warn=prevWarn;globalThis.fetch=identityFetch;}
