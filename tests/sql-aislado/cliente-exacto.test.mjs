@@ -48,6 +48,27 @@ test('cliente independiente con confirmación exacta en SQL aislado',async t=>{
   await preparar();await db.exec(`update laso_altas_pendientes set datos=jsonb_set(datos,'{calle}','"FORZAR_FALLO"')`);
   await assert.rejects(confirmar(),e=>e.code==='23514');assert.deepEqual(await contar(),{clientes:0,direcciones:0,ordenes:0});
  });
+ await t.test('cancelación del borrador impide confirmar y no crea registros',async()=>{
+  await preparar();await db.exec(`update laso_altas_pendientes set datos=datos||'{"cancelado":true,"listo":false}'::jsonb`);
+  assert.equal((await confirmar()).estado,'incompleto');assert.deepEqual(await contar(),{clientes:0,direcciones:0,ordenes:0});
+ });
+ await t.test('evento ajeno por acceso, perfil, versión o número no autoriza',async()=>{
+  for(const cambio of ["acceso_id='00000000-0000-0000-0000-000000000099'","perfil_id='00000000-0000-0000-0000-000000000099'","version_acceso=2","numero='otro-numero'"]){
+   await preparar();await db.exec('update bot_borradores set '+cambio);
+   assert.equal((await confirmar()).estado,'confirmacion_invalida');assert.deepEqual(await contar(),{clientes:0,direcciones:0,ordenes:0});
+  }
+ });
+ await t.test('versión revocada y número ajeno no pueden confirmar aunque conozcan código',async()=>{
+  await preparar();
+  for(const [numero,version] of [['otro-numero',1],['+5493512143961',2]]){
+   const r=(await db.query("select laso_confirmar_cliente($1,$2,'evento-local') r",[numero,version])).rows[0].r;
+   assert.equal(r.estado,'denegado');assert.deepEqual(await contar(),{clientes:0,direcciones:0,ordenes:0});
+  }
+ });
+ await t.test('teléfono duplicado con prefijo internacional no crea otro cliente o dirección',async()=>{
+  await preparar();await db.exec("insert into clientes(nombre,apellido,telefono_principal) values('Otro','Existente','+54 9 351 000 0000')");
+  assert.equal((await confirmar()).estado,'cliente_existente');assert.deepEqual(await contar(),{clientes:1,direcciones:0,ordenes:0});
+ });
  await t.test('permisos mínimos de ejecución',async()=>{
   const r=(await db.query("select has_function_privilege('anon','laso_confirmar_cliente(text,integer,text)','EXECUTE') a,has_function_privilege('authenticated','laso_confirmar_cliente(text,integer,text)','EXECUTE') u,has_function_privilege('service_role','laso_confirmar_cliente(text,integer,text)','EXECUTE') s")).rows[0];
   assert.deepEqual(r,{a:false,u:false,s:true});

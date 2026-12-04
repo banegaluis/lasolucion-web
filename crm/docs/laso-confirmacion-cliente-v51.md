@@ -15,3 +15,8 @@ La corrección vincula el código al borrador del receptor, que genera un códig
 Paquete: supabase/releases/cliente-independiente. SQL: supabase/propuestas/cliente-confirmacion-exacta.sql. Copia previa de la función SQL y receptor en supabase/snapshots/whatsapp-interno-v50; la copia SQL anterior es evidencia, no una reversión automática autorizada que rebaje la confirmación.
 
 Si el receptor nuevo falla, restaurar el paquete v50 conservando la RPC endurecida: consultas y preparación continúan, pero las confirmaciones genéricas de v50 quedan rechazadas hasta corregir el receptor. No restaurar silenciosamente la RPC anterior porque reabre el riesgo. No se requieren modificaciones de credenciales, Meta o destinatario para recuperación. No se hicieron cambios de interfaz CRM.
+
+
+## Ampliación de regresiones — 04/12/2026
+
+Se volvió a verificar v51 ACTIVE y la definición desplegada de laso_confirmar_cliente. Se agregaron cuatro casos SQL aislados: cancelación estándar (cancelado=true/listo=false) sin registros, evento con acceso/perfil/versión/número ajenos, autorización revocada o número distinto y teléfono duplicado con prefijo internacional. El grupo ampliado pasó 11 pruebas (10 casos y contenedor), sin fallos. No se repitió la suite completa: el resultado anterior de 568 pertenece al despliegue previo. No hubo cambios de lógica, migraciones ni despliegue, datos reales o mensajes. El doble local de bot_autorizar comprueba el consumo del contrato, no sustituye una auditoría de esa función real. Concurrencia multiconexión y entrega WhatsApp siguen pendientes.
