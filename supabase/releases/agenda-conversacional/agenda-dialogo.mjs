@@ -30,6 +30,13 @@ export async function dialogarAgenda(c,m,texto,rest,ahora=new Date()){
   if(r?.estado!=='guardada'||r.revision!==base.revision+1)throw Error('conflicto_sesion');
   guardado=true;
  };
+ // Invalidación confirmada antes de cualquier consulta externa. Si la respuesta
+ // se pierde, no continuar ni intentar recuperar con una revisión anterior.
+ if(paso.estado==='propuesta'){
+  const inicio=await rpc({p_accion:'iniciar',p_revision:base.revision});
+  if(inicio?.estado!=='iniciada'||inicio.revision!==base.revision+1)return conflicto;
+  base.revision=inicio.revision;
+ }
  let body=paso.mensaje;
  try{
   if(paso.estado==='propuesta'){

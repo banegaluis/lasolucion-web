@@ -17,6 +17,7 @@ test('diálogo de agenda con PostgreSQL aislado y confirmación real de la RPC',
  create unique index codigo_unico on laso_turnos_confirmacion(codigo);
  create unique index evento_unico on laso_turnos_confirmacion(evento_id);`);
  await db.exec(await readFile(new URL('../../supabase/propuestas/agenda-conversacional.sql',import.meta.url),'utf8'));
+ await db.exec(await readFile(new URL('../../supabase/propuestas/agenda-inicio-atomico.sql',import.meta.url),'utf8'));
  await db.query("insert into perfiles values($1,true,'activo','admin')",[p]);
  await db.query("insert into bot_accesos values($1,$2,'+5493512143961',true,ARRAY['agenda.registrar'],1)",[a,p]);
  cliente=(await db.query("insert into clientes(nombre_completo) values('Cliente Sintético') returning id")).rows[0].id;
@@ -151,7 +152,7 @@ test('diálogo de agenda con PostgreSQL aislado y confirmación real de la RPC',
  assert.match(await send('inicio: 19:00'),/Turno preparado/);
  await send('cancelar');
  });
- await t.test('límite v44: confirmación durante consulta puede adelantarse a la corrección',async()=>{
+ await t.test('fase previa rechaza confirmación anterior durante consulta de corrección',async()=>{
  await db.exec('begin');const originalFetch=globalThis.fetch;
  let liberar,avisar;const pausa=new Promise(resolve=>liberar=resolve),iniciada=new Promise(resolve=>avisar=resolve);let pendiente;
  try{
@@ -159,10 +160,36 @@ test('diálogo de agenda con PostgreSQL aislado y confirmación real de la RPC',
  const codigo=resumen.match(/CONFIRMAR ([a-f0-9]{8})/)[1],antes=await count();
  globalThis.fetch=async(url,options)=>{avisar();await pausa;return originalFetch(url,options);};
  pendiente=send('inicio: 22:00; fin: 23:00');await iniciada;
- assert.match(await send('CONFIRMAR '+codigo),/registrado correctamente/);
- assert.equal(await count(),antes+1);
- liberar();assert.match(await pendiente,/pedido cambió/i);
+ assert.match(await send('CONFIRMAR '+codigo),/no es válida/);
+ assert.equal(await count(),antes);
+ liberar();assert.match(await pendiente,/Turno preparado/);
  }finally{liberar();if(pendiente)await pendiente.catch(()=>{});globalThis.fetch=originalFetch;await db.exec('rollback');}
+ });
+ await t.test('fase previa idempotente, revisión obsoleta y rollback',async()=>{
+ const codigo=await preparar(),m=await mensaje('inicio: 19:00');
+ const base=await rpc(c,'rpc/laso_agenda_conversar',{p_numero:m.numero,p_version:1,p_evento:m.evento_id,p_accion:'leer'});
+ const q={p_numero:m.numero,p_version:1,p_evento:m.evento_id,p_accion:'iniciar',p_revision:base.revision};
+ await db.exec('begin');
+ assert.equal((await rpc(c,'rpc/laso_agenda_conversar',q)).estado,'iniciada');
+ await db.exec('rollback');
+ assert.equal((await db.query('select vigente from laso_agenda_privada.codigos where codigo=$1',[codigo])).rows[0].vigente,true);
+ const first=await rpc(c,'rpc/laso_agenda_conversar',q);
+ assert.equal(first.revision,base.revision+1);
+ assert.equal((await rpc(c,'rpc/laso_agenda_conversar',q)).repetido,true);
+ const otro=await mensaje('inicio: 20:00');
+ assert.equal((await rpc(c,'rpc/laso_agenda_conversar',{...q,p_evento:otro.evento_id})).estado,'conflicto');
+ assert.equal((await rpc(c,'rpc/laso_agenda_conversar',{...q,p_evento:otro.evento_id,p_revision:first.revision})).estado,'iniciada');
+ assert.equal((await rpc(c,'rpc/laso_agenda_conversar',q)).estado,'conflicto');
+ await send('cancelar');
+ });
+ await t.test('respuesta perdida en fase previa impide consulta externa y deja código invalidado',async()=>{
+ const codigo=await preparar(),m=await mensaje('inicio: 19:00; fin: 20:00'),originalFetch=globalThis.fetch;let consultas=0;
+ globalThis.fetch=async()=>{consultas++;throw Error('no debe consultar');};
+ try{await assert.rejects(dialogarAgenda(c,m,m.texto,async(cc,r,q)=>{
+ const result=await rpc(cc,r,q);if(q.p_accion==='iniciar')throw Error('respuesta perdida de inicio');return result;
+ }),/respuesta perdida de inicio/);}finally{globalThis.fetch=originalFetch;}
+ assert.equal(consultas,0);
+ assert.match(await send('CONFIRMAR '+codigo),/no es válida/);await send('cancelar');
  });
  for(const fallo of ['timeout','json inválido','página incompleta','domicilio caído']){
  await t.test(`recuperación de consulta: ${fallo}`,async()=>{
@@ -188,8 +215,8 @@ test('diálogo de agenda con PostgreSQL aislado y confirmación real de la RPC',
  return rpc(cc,r,q);
  }),/base no disponible/);}finally{globalThis.fetch=originalFetch;}
  assert.equal(intentos,1);assert.equal(await count(),antes);
- // Límite explícito: sin escritura exitosa no puede prometer invalidación.
- assert.equal((await db.query('select vigente from laso_agenda_privada.codigos where codigo=$1',[viejo])).rows[0].vigente,true);
+ // La fase previa ya anuló el código, aunque falle la recuperación posterior.
+ assert.equal((await db.query('select vigente from laso_agenda_privada.codigos where codigo=$1',[viejo])).rows[0].vigente,false);
  await send('cancelar');
  });
  await t.test('respuesta perdida después del commit no dispara una segunda escritura',async()=>{
