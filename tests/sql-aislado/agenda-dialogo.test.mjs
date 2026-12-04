@@ -138,6 +138,18 @@ test('diálogo de agenda con PostgreSQL aislado y confirmación real de la RPC',
  assert.match(await send('Hola Lazo, agenda en turno.','audio'),/qué cliente/i);
  await send('cancelar');
  });
+ for(const tipo of ['texto','audio'])for(const correccion of ['inicio: 13:00; inicio: 14:00','fecha: 31/02/2027','inicio: 23:00; fin: 10:00','mejor a otra hora']){
+ await t.test(`corrección no confirmable (${tipo}): ${correccion}`,async()=>{
+ const viejo=await preparar();const antes=await count();
+ const respuesta=await send(correccion,tipo);
+ assert.doesNotMatch(respuesta,/CONFIRMAR [a-f0-9]{8}/);
+ const fila=(await db.query('select vigente,consumido from laso_agenda_privada.codigos where codigo=$1',[viejo])).rows[0];
+ assert.equal(fila.vigente,false);assert.equal(fila.consumido,false);
+ assert.match(await send('CONFIRMAR '+viejo),/no es válida/);
+ assert.equal(await count(),antes);
+ await send('cancelar');
+ });
+ }
  await t.test('rol de producción: bloqueo exige permiso de columna sin permitir editar autorización',async()=>{
  await db.exec('alter table bot_accesos add updated_at timestamptz; grant select on bot_accesos,perfiles,bot_borradores to service_role; grant update on perfiles to service_role');
  const m=await mensaje('Agendame');const q={p_numero:m.numero,p_version:1,p_evento:m.evento_id,p_accion:'leer'};

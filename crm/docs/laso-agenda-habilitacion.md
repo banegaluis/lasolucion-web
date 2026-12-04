@@ -45,3 +45,10 @@ La revisión completa detectó el mismo requisito FOR SHARE en clientes y direcc
 ### v43 — Variante de transcripción reportada (03/12/2026)
 La frase «Hola Lazo, agenda en turno» se normaliza únicamente como inicio del diálogo. Se admiten Lazo/Lasso y «agenda un turno» sin alterar el texto de campos de cliente, domicilio o trabajo. No se convierten negaciones, consultas de agenda ni frases con instrucciones adicionales en altas. La intención inicial sólo pregunta datos y jamás confirma una escritura.
 523 pruebas locales pasadas; incluyen la frase exacta como transcripción en integración SQL y pruebas negativas del normalizador. v43 ACTIVE verificada y archivos idénticos al paquete probado. Sin cambios de SQL, transcriptor, claves, envío ni datos reales. La prueba usa el texto transcrito, no el audio original; no se envió ningún mensaje real.
+
+
+### Auditoría de correcciones no confirmables — 03/12/2026, Córdoba
+
+Supabase `whatsapp-interno` v43 ACTIVE verificada: sus 11 archivos coinciden exactamente con el paquete local. Se agregaron ocho regresiones SQL aisladas: campo inicio duplicado, fecha inexistente, fin anterior al inicio y corrección libre ambigua, cada una como texto y audio transcrito. Todas verifican ausencia de código nuevo, invalidación del código anterior, rechazo de su confirmación y cantidad de órdenes sin cambios. No se modifica el receptor ni se requiere redespliegue.
+
+Validación: 23 pruebas del archivo de integración y 531 pruebas de la suite completa, cero fallos. Son datos sintéticos en PGlite y transporte simulado; no prueban Whisper real, entrega por WhatsApp ni concurrencia PostgreSQL entre conexiones. No se enviaron mensajes ni se alteraron datos reales, credenciales, permisos Meta o configuración de envío. El CRM visual no cambió. Próximo paso: cubrir fallos de consulta al CRM durante una corrección, además del camino exitoso de invalidación aquí verificado.
