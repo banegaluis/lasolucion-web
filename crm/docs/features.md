@@ -568,3 +568,8 @@ Se incorpora el comando exacto solicitado y variantes acotadas con saludo, coma 
 ### Laso: alta guiada de cliente y turno (v48, 04/12/2026)
 
 El comando «Laso crear cliente» pide los datos de a uno y admite respuestas breves por texto o transcripción, conservando el borrador privado durante 30 minutos desde la última actualización. Presenta un resumen completo y exige CONFIRMAR ALTA más el código escrito antes de registrar cliente y turno. No crea clientes sin turno. 552 pruebas aprobadas; paquete desplegado ACTIVE y HMAC negativo verificado. Recorrido WhatsApp real pendiente de validación. Consultar laso-agenda-habilitacion.md para límites y rollback.
+
+
+### Auditoría de alta independiente v50 — 04/12/2026
+
+Producción v50 ACTIVE: alta de cliente sin trabajo; snapshot de 11 archivos y cuatro pruebas locales aprobadas. RPC restringida a service_role. Pendiente vincular confirmación al resumen exacto ante cambios concurrentes; no se acredita aún esa garantía ni funcionamiento WhatsApp integral. Detalles y límites en docs/laso-auditoria-v50.md. Sin nuevo despliegue ni cambios de datos en esta auditoría.
