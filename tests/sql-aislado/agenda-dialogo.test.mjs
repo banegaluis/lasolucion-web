@@ -56,6 +56,13 @@ test('diálogo de agenda con PostgreSQL aislado y confirmación real de la RPC',
  const codigo=await preparar();assert.match(await send('cancelar'),/Descarté/);
  assert.match(await send('CONFIRMAR '+codigo),/no es válida/);assert.equal(await count(),1);
  });
+ await t.test('cancelación natural por audio descarta sólo borrador y código',async()=>{
+ const codigo=await preparar(),antes=await count();
+ assert.match(await send('Laso, cancelá el turno.','audio'),/No cancelé ni modifiqué turnos ya registrados/);
+ assert.match(await send('CONFIRMAR '+codigo),/no es válida/);assert.equal(await count(),antes);
+ assert.equal((await db.query('select sesion from laso_agenda_privada.sesiones')).rows[0].sesion,null);
+ assert.match(await send('Descartá el borrador'),/No cancelé ni modifiqué/);assert.equal(await count(),antes);
+ });
  await t.test('corrección invalida código y exige nuevo resumen',async()=>{
  const viejo=await preparar();const body=await send('inicio: 13:00; fin: 14:00');const nuevo=body.match(/CONFIRMAR ([a-f0-9]{8})/)[1];assert.notEqual(viejo,nuevo);
  assert.match(await send('CONFIRMAR '+viejo),/no es válida/);assert.equal(await count(),1);

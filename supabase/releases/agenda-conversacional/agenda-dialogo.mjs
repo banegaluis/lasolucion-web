@@ -37,7 +37,7 @@ export async function dialogarAgenda(c,m,texto,rest,ahora=new Date()){
   if(inicio?.estado!=='iniciada'||inicio.revision!==base.revision+1)return conflicto;
   base.revision=inicio.revision;
  }
- let body=paso.mensaje;
+ let body=paso.estado==='cancelado'?'Descarté el pedido en preparación y su código. No cancelé ni modifiqué turnos ya registrados.':paso.mensaje;
  try{
   if(paso.estado==='propuesta'){
    const campos=paso.sesion.campos;
@@ -65,6 +65,7 @@ export async function dialogarAgenda(c,m,texto,rest,ahora=new Date()){
 
 export function normalizarInicioAgenda(texto){
  const t=texto.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ if(/^(?:(?:laso|lazo|lasso)[ ,]+)?(?:cancela|cancelar|descarta|descartar)(?:\s+(?:el\s+)?(?:pedido|borrador|turno))?[.!?]*$/i.test(t))return 'cancelar';
  if(/^(?:hola[ ,]+)?(?:(?:laso|lazo|lasso)[ ,]+)?(?:(?:agendame|agendar|anotame|programame)(?:\s+un\s+turno)?|agenda\s+(?:un|en)\s+turno)[.!?]*$/i.test(t))return 'Agendame';
  return texto;
 }
