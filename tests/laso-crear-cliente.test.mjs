@@ -11,7 +11,7 @@ test('comando vacío prepara sólo borrador y pide datos, tanto texto como audio
  const s='Laso crear cliente';
  const respuesta=await gestionarCliente({}, {tipo,evento_id:'sintetico',acceso_id:'local',perfil_id:'local',version_acceso:1},tipoCliente(s),s,async(c,r,p)=>{writes.push({r,p});});
  assert.equal(writes.length,1);assert.equal(writes[0].r,'laso_altas_pendientes');
- assert.equal(writes[0].p.datos.listo,false);assert.match(respuesta,/Falta: nombre, apellido/);
+ assert.equal(writes[0].p.datos.listo,false);assert.match(respuesta,/Cuál es el nombre del cliente/);
  assert.doesNotMatch(respuesta,/CONFIRMAR ALTA/);
  }
 });

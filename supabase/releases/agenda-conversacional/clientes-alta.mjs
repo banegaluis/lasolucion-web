@@ -41,6 +41,32 @@ export function extraerAlta(texto,base={},now=new Date()){
  if(d.fecha&&d.fecha<fechaLocal(now).dia)faltan.push('fecha futura');
  d.listo=faltan.length===0;return {datos:d,faltan};
 }
+
+const preguntasAlta={nombre:'¿Cuál es el nombre del cliente?',apellido:'¿Cuál es su apellido?',telefono:'¿Cuál es su teléfono? Escribilo con números.',calle:'¿En qué calle es el domicilio?',numero:'¿Qué número tiene el domicilio?',trabajo:'¿Qué trabajo hay que hacer?',fecha:'¿Qué día? Podés responder hoy, mañana o DD/MM/AAAA.',inicio:'¿A qué hora empieza? Usá HH:MM.',fin:'¿A qué hora termina? Usá HH:MM.'};
+export function siguienteDatoAlta(d){
+ for(const k of ['nombre','apellido','telefono','calle','numero','trabajo','fecha','inicio','fin']){
+  if(k==='telefono'){if(!/^\d{10,15}$/.test(d[k]||''))return k;}
+  else if(!d[k])return k;
+ }
+ return null;
+}
+export async function respuestaAltaPendiente(c,m,texto,rest){
+ // No interpretar órdenes, preguntas ni múltiples campos como respuesta libre.
+ if(!texto||texto.length>180||/[;\n:¿?]/.test(texto)&&!/^\d{1,2}:\d{2}$/.test(texto.trim())||/\b(no|cancelar|cancela|confirmar|crear|agendame|agenda|borrar|pagar|enviar)\b/i.test(norm(texto)))return null;
+ const params=new URLSearchParams({select:'datos,creado,codigo,orden_id',acceso_id:'eq.'+m.acceso_id,version_acceso:'eq.'+m.version_acceso,order:'creado.desc',limit:'1'});
+ const r=await fetch(c.supabaseUrl+'/rest/v1/laso_altas_pendientes?'+params,{headers:{apikey:c.role,authorization:'Bearer '+c.role},redirect:'error',signal:AbortSignal.timeout(5000)});
+ if(!r.ok)throw Error('alta_no_disponible');
+ const rows=await r.json(),b=rows[0];
+ if(!b||b.orden_id||!b.datos?.guiada||!Number.isFinite(Date.parse(b.creado))||Date.now()-Date.parse(b.creado)>1800000)return null;
+ const campo=siguienteDatoAlta(b.datos);
+ if(!campo||b.datos.pregunta!==campo)return null;
+ const agenda=await rest(c,'rpc/laso_agenda_conversar',{p_numero:m.numero,p_version:m.version_acceso,p_evento:m.evento_id,p_accion:'leer'});
+ const a=Array.isArray(agenda)?agenda[0]:agenda;
+ if(a?.estado!=='ok')throw Error('sesion_no_disponible');
+ if(a.sesion)return null; // No mezclar dos conversaciones pendientes.
+ return {tipo:'respuesta',base:b.datos,texto:campo+': '+texto.trim()};
+}
+
 export async function gestionarCliente(c,m,p,texto,rest){
  async function get(table,params){const r=await fetch(c.supabaseUrl+'/rest/v1/'+table+'?'+new URLSearchParams(params),{headers:{apikey:c.role,authorization:'Bearer '+c.role},redirect:'error',signal:AbortSignal.timeout(5000)});if(!r.ok)throw Error('read failed');return await r.json();}
  if(p.tipo==='listar'){const rows=await get('clientes',{select:'nombre_completo',activo:'eq.true',order:'nombre_completo.asc',limit:'21'});return rows.length?'Clientes activos del CRM:\n'+rows.slice(0,20).map(x=>'• '+String(x.nombre_completo||'Sin nombre').slice(0,100)).join('\n')+(rows.length>20?'\nHay más clientes en el CRM.':''):'No hay clientes activos.';}
@@ -49,17 +75,19 @@ export async function gestionarCliente(c,m,p,texto,rest){
   const r=await rest(c,'rpc/laso_confirmar_alta',{p_codigo:p.codigo,p_numero:m.numero,p_version:m.version_acceso,p_evento:m.evento_id});const z=Array.isArray(r)?r[0]:r;
   return z?.estado==='registrado'?'Cliente y turno registrados. Orden #'+z.numero+'. No envié mensajes al cliente.':({cliente_existente:'Ese cliente o teléfono ya figura en el CRM. No creé duplicados.',ocupado:'El horario está ocupado. No guardé el cliente ni el turno.',vencido:'El código venció o fue reemplazado.',incompleto:'Faltan datos para registrar el cliente y el turno.',horario_invalido:'El horario ya pasó o no es válido.'})[z?.estado]||'No pude confirmar el alta.';
  }
- let base={};
- if(p.tipo!=='nuevo'){
+ let base=p.tipo==='respuesta'?p.base:{};
+ if(p.tipo!=='nuevo'&&p.tipo!=='respuesta'){
   const rows=await get('laso_altas_pendientes',{select:'datos,creado,codigo,orden_id',acceso_id:'eq.'+m.acceso_id,version_acceso:'eq.'+m.version_acceso,order:'creado.desc',limit:'1'});
   if(!rows.length||rows[0].orden_id||Date.now()-Date.parse(rows[0].creado)>1800000)return 'No tengo un alta pendiente vigente. Decime que tenés un cliente nuevo y sus datos.';
   base=rows[0].datos;
   if(p.tipo==='asentir'&&base.listo)return 'Para registrar el cliente y el turno, escribí CONFIRMAR ALTA '+rows[0].codigo+'.';
  }
- const {datos:d,faltan}=extraerAlta(p.tipo==='asentir'?'':texto,base);
+ const {datos:d,faltan}=extraerAlta(p.tipo==='asentir'?'':p.tipo==='respuesta'?p.texto:texto,base);
+ d.guiada=true;d.pregunta=siguienteDatoAlta(d);
  const codigo=crypto.randomUUID().replace(/-/g,'').slice(0,8);
  await rest(c,'laso_altas_pendientes',{evento_id:m.evento_id,acceso_id:m.acceso_id,perfil_id:m.perfil_id,version_acceso:m.version_acceso,datos:d,codigo},'return=minimal');
  let resumen='Alta y turno pendientes (no guardados en el CRM):\nCliente: '+[d.nombre,d.apellido].filter(Boolean).join(' ')+'\nDomicilio: '+[d.calle,d.numero,d.ciudad,d.provincia].filter(Boolean).join(' ')+'\nTrabajo: '+(d.trabajo||'sin definir')+'\nFecha: '+(d.fecha||'sin definir')+'\nHorario: '+(d.inicio||'?')+' a '+(d.fin||'?')+'\nTeléfono: '+(d.telefono||'sin definir');
+ if(faltan.length&&d.pregunta)return preguntasAlta[d.pregunta]+' Podés responder sólo ese dato. Todavía no guardé el cliente ni el turno.';
  if(faltan.length)return resumen+'\nFalta: '+faltan.join(', ')+'. Podés completar o corregir con: apellido: ...; teléfono: ...; trabajo: ...; duración: 2 horas. Confirmá que el trabajo transcripto sea correcto.';
  return resumen+'\nRevisá todos los datos. Para guardar y comprobar disponibilidad escribí exactamente: CONFIRMAR ALTA '+codigo+' (válido 30 minutos).';
 }

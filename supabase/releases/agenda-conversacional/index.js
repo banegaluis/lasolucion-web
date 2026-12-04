@@ -1,5 +1,5 @@
 import {dialogarAgenda,normalizarInicioAgenda} from './agenda-dialogo.mjs';
-import {tipoCliente,gestionarCliente} from './clientes-alta.mjs';
+import {tipoCliente,gestionarCliente,respuestaAltaPendiente} from './clientes-alta.mjs';
 import {pedidoTurno,gestionarTurno} from './turnos-confirmacion.mjs';
 import {transcribirAudio} from './audio-transcripcion.mjs';
 import {tipoConsulta,consultaAgenda,respuestaAgenda} from './agenda-consulta.mjs';
@@ -98,16 +98,21 @@ async function responderPrivado(c,m){
    }catch{body='Recibí tu audio pero no pude transcribirlo. Probá una nota corta o escribime.';console.warn('LASO_AUDIO failed');}
   }
  }
- const clientePedido=textoConsulta?tipoCliente(textoConsulta):null;
+ let clientePedido=textoConsulta?tipoCliente(textoConsulta):null;
  const pedido=!clientePedido&&textoConsulta?pedidoTurno(textoConsulta):null;
  const tipo=!clientePedido&&!pedido&&textoConsulta?tipoConsulta(textoConsulta):null;
  console.info('LASO_INTENT '+JSON.stringify({tipo:tipo||'no_reconocido',origen:m.tipo}));
  if(textoConsulta&&!tipo&&!saludo)body=(transcripcion?'Entendí: '+transcripcion+'\n':'Recibí tu mensaje.\n')+'Todavía no ejecuté ninguna acción. Puedo consultar tu agenda, trabajos de hoy, mañana, pendientes o el próximo turno. Para crear un turno escribí Agendame; cliente: nombre completo; dirección: alias registrado; trabajo: descripción; fecha: DD/MM/AAAA; inicio: HH:MM; fin: HH:MM. Te mostraré el resumen y un código para confirmar. La edición de turnos todavía no está disponible.';
+ let errorAlta=false;
+ if(textoConsulta&&!clientePedido&&!pedido&&!saludo&&(!tipo||/^(hoy|mañana|manana)$/i.test(textoConsulta.trim()))){
+  try{clientePedido=await respuestaAltaPendiente(c,m,textoConsulta,rest);}catch{errorAlta=true;console.warn('LASO_ALTA_CONTEXTO failed');}
+ }
  let dialogo=null;
- if(textoConsulta&&!clientePedido&&!saludo){
+ if(textoConsulta&&!clientePedido&&!saludo&&!errorAlta){
   try{dialogo=await dialogarAgenda(c,m,textoConsulta,rest);}catch{dialogo='No pude continuar el pedido. Consultá el CRM antes de confirmar o reintentar.';console.warn('LASO_DIALOGO failed');}
  }
- if(dialogo!==null)body=dialogo;
+ if(errorAlta)body='No pude recuperar el pedido pendiente. No guardé datos nuevos. Reenviá tu respuesta cuando vuelva la conexión.';
+ else if(dialogo!==null)body=dialogo;
  else if(clientePedido){try{body=await gestionarCliente(c,m,clientePedido,textoConsulta,rest);console.info('LASO_CLIENTE '+clientePedido.tipo);}catch{body='No pude consultar o preparar el cliente. No confirmes el alta hasta revisar el CRM.';console.warn('LASO_CLIENTE failed');}}
  else if(pedido){try{body=await gestionarTurno(c,m,pedido,rest);console.info('LASO_TURNO '+pedido.tipo);}catch{body='No pude preparar o confirmar el turno. Consultá el CRM antes de reintentar.';console.warn('LASO_TURNO failed');}}
  else if(tipo==='ayuda')body='Puedo consultar el CRM. Probá: Consultar turnos, Agenda hoy, Agenda mañana, Trabajos pendientes o Próximo trabajo. Para preparar un turno escribí Agendame y respondé las preguntas, o enviá el pedido completo: Agendame; cliente: nombre completo; dirección: alias registrado; trabajo: descripción; fecha: DD/MM/AAAA; inicio: HH:MM; fin: HH:MM. Después revisá el resumen y escribí CONFIRMAR seguido del código recibido.';

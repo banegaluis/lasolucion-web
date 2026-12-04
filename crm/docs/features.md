@@ -563,3 +563,8 @@ Ampliada la prueba del webhook firmado: prepara un segundo borrador, rechaza can
 Se incorpora el comando exacto solicitado y variantes acotadas con saludo, coma y «crear un cliente». Sólo inicia el alta pendiente existente; no confirma ni escribe clientes/órdenes sin código escrito. Pruebas de cinco entradas positivas, seis negativas y preparación incompleta por texto/audio transcrito. No se amplía el reconocimiento de instrucciones compuestas. No resuelve todavía la conversación libre de alta: sigue necesitando completar datos con etiquetas; el alta existente combina cliente y turno.
 
 550 pruebas aprobadas, cero fallos. Desplegada v47 ACTIVE, archivos verificados. Sin cambios SQL, Meta, credenciales, destino, datos de negocio ni vista CRM. Cero mensajes de prueba. No se verificó Whisper o alta WhatsApp real. Rollback: paquete v46 del commit 080ed0c037f7a152209b97b70bb69969d9bd3831. Próxima prioridad: preguntas de alta de a un dato y continuidad segura, conservando confirmación exacta.
+
+
+### Laso: alta guiada de cliente y turno (v48, 04/12/2026)
+
+El comando «Laso crear cliente» pide los datos de a uno y admite respuestas breves por texto o transcripción, conservando el borrador privado durante 30 minutos desde la última actualización. Presenta un resumen completo y exige CONFIRMAR ALTA más el código escrito antes de registrar cliente y turno. No crea clientes sin turno. 552 pruebas aprobadas; paquete desplegado ACTIVE y HMAC negativo verificado. Recorrido WhatsApp real pendiente de validación. Consultar laso-agenda-habilitacion.md para límites y rollback.
