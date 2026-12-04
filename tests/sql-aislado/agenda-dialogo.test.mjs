@@ -182,6 +182,26 @@ test('diálogo de agenda con PostgreSQL aislado y confirmación real de la RPC',
  assert.equal((await rpc(c,'rpc/laso_agenda_conversar',q)).estado,'conflicto');
  await send('cancelar');
  });
+ for(const caso of ['número ajeno','evento ausente','acceso revocado','versión distinta','revisión negativa']){
+ await t.test(`fase previa denegada no cambia sesión ni códigos: ${caso}`,async()=>{
+ await preparar();const m=await mensaje('inicio: 19:00');
+ const base=await rpc(c,'rpc/laso_agenda_conversar',{p_numero:m.numero,p_version:1,p_evento:m.evento_id,p_accion:'leer'});
+ const estado=async()=>({sesiones:(await db.query('select * from laso_agenda_privada.sesiones order by acceso_id')).rows,codigos:(await db.query('select * from laso_agenda_privada.codigos order by codigo')).rows,inicios:(await db.query('select * from laso_agenda_privada.inicios order by evento_id')).rows});
+ const antes=await estado();
+ const q={p_numero:m.numero,p_version:1,p_evento:m.evento_id,p_accion:'iniciar',p_revision:base.revision};
+ if(caso==='número ajeno')q.p_numero='+5493510000000';
+ if(caso==='evento ausente')q.p_evento='no-existe-sintetico';
+ if(caso==='versión distinta')q.p_version=2;
+ if(caso==='revisión negativa')q.p_revision=-1;
+ if(caso==='acceso revocado')await db.exec('update bot_accesos set activo=false');
+ try{
+ const result=await rpc(c,'rpc/laso_agenda_conversar',q);
+ assert.ok(['denegado','evento_invalido','revision_invalida'].includes(result.estado));
+ assert.deepEqual(await estado(),antes);
+ }finally{if(caso==='acceso revocado')await db.exec('update bot_accesos set activo=true');}
+ await send('cancelar');
+ });
+ }
  await t.test('respuesta perdida en fase previa impide consulta externa y deja código invalidado',async()=>{
  const codigo=await preparar(),m=await mensaje('inicio: 19:00; fin: 20:00'),originalFetch=globalThis.fetch;let consultas=0;
  globalThis.fetch=async()=>{consultas++;throw Error('no debe consultar');};

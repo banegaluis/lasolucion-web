@@ -532,3 +532,8 @@ La reproducción anterior ahora comprueba rechazo de la confirmación vieja dura
 541 pruebas aprobadas, cero fallos; archivos desplegados coinciden y solicitud sin firma devuelve 403. No se enviaron mensajes. Coste: una RPC/transacción adicional por propuesta completa; no se añade a cada pregunta incompleta. No se midió latencia productiva. Límite: una confirmación que obtiene el bloqueo antes de la fase previa puede completar primero; no se puede revocar una orden ya confirmada con esta fase. No acredita concurrencia PostgreSQL multiconexión ni flujo WhatsApp real. CRM visual sin cambios.
 
 Rollback: restaurar receptor v44 desde commit d5b62a4e65aaebd8235198278a6d027b1e5e6d53 manteniendo la migración aditiva; reintroduce la ventana anterior. La definición previa de RPC está versionada en agenda-conversacional.sql. No eliminar tablas de auditoría ni reactivar códigos. Siguiente paso: ampliar verificación de concurrencia y reanudación tras errores sin repetir datos.
+
+
+### Autorización de fase previa — 04/12/2026
+
+Se agregaron cinco pruebas SQL aisladas para `iniciar`: número ajeno, evento inexistente, acceso revocado, versión incorrecta y revisión negativa. Cada caso verifica rechazo y comparación completa sin cambios de sesiones, códigos e inicios. Pasaron las 38 pruebas del archivo de integración. No se repitió la suite completa porque sólo cambian pruebas y documentación; la última ejecución completa fue de 541 pruebas antes de estos cinco casos nuevos. Supabase v45 ACTIVE y rama de PR verificadas. No hay nuevo despliegue, cambios CRM, mensajes enviados ni modificaciones de datos reales. Esto amplía cobertura de denegaciones, no acredita concurrencia PostgreSQL entre conexiones ni WhatsApp real.
