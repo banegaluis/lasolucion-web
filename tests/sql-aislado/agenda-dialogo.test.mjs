@@ -138,6 +138,32 @@ test('diálogo de agenda con PostgreSQL aislado y confirmación real de la RPC',
  assert.match(await send('Hola Lazo, agenda en turno.','audio'),/qué cliente/i);
  await send('cancelar');
  });
+ await t.test('fallo de consulta durante corrección invalida código previo y permite recuperar los datos',async()=>{
+ const viejo=await preparar(),antes=await count(),fetchAnterior=globalThis.fetch;
+ globalThis.fetch=async()=>new Response('{}',{status:503});
+ let respuesta;
+ try{respuesta=await send('inicio: 19:00; fin: 20:00');}finally{globalThis.fetch=fetchAnterior;}
+ assert.match(respuesta,/No pude consultar/);
+ assert.match(await send('CONFIRMAR '+viejo),/no es válida/);
+ assert.equal(await count(),antes);
+ const sesion=(await db.query('select sesion from laso_agenda_privada.sesiones')).rows[0].sesion;
+ assert.equal(sesion.campos.inicio,'19:00');assert.equal(sesion.codigo,undefined);
+ assert.match(await send('inicio: 19:00'),/Turno preparado/);
+ await send('cancelar');
+ });
+ await t.test('respuesta perdida después del commit no dispara una segunda escritura',async()=>{
+ await preparar();const antes=await count();const m=await mensaje('inicio: 19:00; fin: 20:00');let escrituras=0;
+ await assert.rejects(dialogarAgenda(c,m,m.texto,async(cc,r,q)=>{
+ const result=await rpc(cc,r,q);
+ if(q.p_accion==='guardar'){escrituras++;throw Error('respuesta perdida sintética');}
+ return result;
+ }),/respuesta perdida/);
+ assert.equal(escrituras,1);assert.equal(await count(),antes);
+ const sesion=(await db.query('select sesion from laso_agenda_privada.sesiones')).rows[0].sesion;
+ assert.equal(sesion.campos.inicio,'19:00');
+ assert.equal((await db.query('select count(*)::int n from laso_agenda_privada.codigos where vigente')).rows[0].n,1);
+ await send('cancelar');
+ });
  for(const tipo of ['texto','audio'])for(const correccion of ['inicio: 13:00; inicio: 14:00','fecha: 31/02/2027','inicio: 23:00; fin: 10:00','mejor a otra hora']){
  await t.test(`corrección no confirmable (${tipo}): ${correccion}`,async()=>{
  const viejo=await preparar();const antes=await count();

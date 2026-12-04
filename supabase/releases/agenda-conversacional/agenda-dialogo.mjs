@@ -23,8 +23,9 @@ export async function dialogarAgenda(c,m,texto,rest,ahora=new Date()){
  const paso=conversarTurno({mensaje:{tipo:m.tipo==='audio'?'transcripcion':'texto',texto:entrada,reenviado:false},operador:{acceso_id:m.acceso_id,perfil_id:m.perfil_id,version_acceso:m.version_acceso},sesion:base.sesion,ahora});
  // Sólo el protocolo escrito CONFIRMAR <8 hex> llega a la transacción existente.
  if(paso.estado==='intencion_validada')return 'Usá el código del último resumen confirmado contra el CRM.';
- let guardado=false;
+ let guardado=false,persistenciaIntentada=false;
  const guardar=async preparar=>{
+  persistenciaIntentada=true;
   const r=await rpc({p_accion:'guardar',p_revision:base.revision,p_sesion:paso.sesion,p_preparar:preparar});
   if(r?.estado!=='guardada'||r.revision!==base.revision+1)throw Error('conflicto_sesion');
   guardado=true;
@@ -42,7 +43,17 @@ export async function dialogarAgenda(c,m,texto,rest,ahora=new Date()){
   }
   if(!guardado)await guardar(null);
   return body?.replace('Válido por 30 minutos.','Válido hasta 15 minutos desde que empezaste este pedido.');
- }catch(e){if(e.message==='conflicto_sesion')return conflicto;throw e;}
+ }catch(e){
+  if(e.message==='conflicto_sesion')return conflicto;
+  // Sólo recuperamos fallos anteriores a la escritura: una respuesta perdida de
+  // la RPC puede ocultar un commit y no debe sobrescribirse ni darse por fallida.
+  if(paso.estado==='propuesta'&&!persistenciaIntentada){
+   delete paso.sesion.codigo;delete paso.sesion.resumen;
+   try{await guardar(null);}catch(error){if(error.message==='conflicto_sesion')return conflicto;throw error;}
+   return 'No pude consultar el cliente o domicilio en el CRM. Conservé los datos corregidos y anulé el código anterior. No registré el turno. Reenviá el último dato para preparar un nuevo resumen.';
+  }
+  throw e;
+ }
 }
 
 export function normalizarInicioAgenda(texto){
