@@ -29,10 +29,11 @@ test('concurrencia real de conversación de agenda',async t=>{
   await admin.query(`create role anon;create role authenticated;create role service_role bypassrls;
    alter table clientes add nombre_completo text;alter table laso_turnos_confirmacion add evento_id text;`);
   await admin.query(await readFile(new URL('../../supabase/propuestas/agenda-conversacional.sql',import.meta.url),'utf8'));
+  await admin.query(await readFile(new URL('../../supabase/propuestas/agenda-inicio-atomico.sql',import.meta.url),'utf8'));
   const acceso='00000000-0000-0000-0000-000000000001',perfil='00000000-0000-0000-0000-000000000002';
   await admin.query("insert into perfiles values($1,true,'activo','admin')",[perfil]);
   await admin.query("insert into bot_accesos values($1,$2,'+5493512143961',true,ARRAY['agenda.registrar'],1)",[acceso,perfil]);
-  for(const ev of ['paso-1','paso-2','paso-3','paso-4','paso-5'])await admin.query("insert into bot_borradores values($1,$2,$3,1,'+5493512143961','texto','cancelar')",[ev,acceso,perfil]);
+  for(const ev of ['paso-1','paso-2','paso-3','paso-4','paso-5','inicio-1','inicio-2','inicio-3','inicio-4'])await admin.query("insert into bot_borradores values($1,$2,$3,1,'+5493512143961','texto','cancelar')",[ev,acceso,perfil]);
   const guardar=async(c,ev,rev)=>(await c.query("select laso_agenda_conversar('+5493512143961',1,$1,'guardar',$2,null) r",[ev,rev])).rows[0].r;
   async function esperarBloqueo(nombre){
    const deadline=Date.now()+5000;
@@ -60,6 +61,23 @@ test('concurrencia real de conversación de agenda',async t=>{
   await t.test('rollback libera revisión y evento para un reintento',async()=>{
    await a.query('begin');assert.equal((await guardar(a,'paso-5',2)).revision,3);
    const pendiente=guardar(b,'paso-5',2);await esperarBloqueo('confirmacion-b');await a.query('rollback');assert.equal((await pendiente).revision,3);
+  });
+  const iniciar=async(c,ev,rev)=>(await c.query("select laso_agenda_conversar('+5493512143961',1,$1,'iniciar',$2) r",[ev,rev])).rows[0].r;
+  await t.test('dos inicios simultáneos con igual revisión sólo admiten uno',async()=>{
+   await a.query('begin');assert.equal((await iniciar(a,'inicio-1',3)).revision,4);
+   const segundo=iniciar(b,'inicio-2',3);await esperarBloqueo('confirmacion-b');await a.query('commit');
+   assert.equal((await segundo).estado,'conflicto');
+  });
+  await t.test('reintento simultáneo de inicio no incrementa dos veces',async()=>{
+   await a.query('begin');const primero=await iniciar(a,'inicio-3',4);
+   const segundo=iniciar(b,'inicio-3',4);await esperarBloqueo('confirmacion-b');await a.query('commit');
+   assert.deepEqual(await segundo,{...primero,repetido:true});
+  });
+  await t.test('rollback de inicio permite a otra conexión usar la revisión',async()=>{
+   await a.query('begin');assert.equal((await iniciar(a,'inicio-4',5)).revision,6);
+   const segundo=iniciar(b,'inicio-4',5);await esperarBloqueo('confirmacion-b');await a.query('rollback');
+   assert.equal((await segundo).revision,6);
+   assert.equal((await admin.query('select count(*)::int n from laso_agenda_privada.inicios')).rows[0].n,3);
   });
  }catch(e){
   console.error(await readFile(join(root,'servidor.log'),'utf8').catch(()=>''));throw e;

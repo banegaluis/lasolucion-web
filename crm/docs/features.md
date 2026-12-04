@@ -537,3 +537,10 @@ Rollback: restaurar receptor v44 desde commit d5b62a4e65aaebd8235198278a6d027b1e
 ### Autorización de fase previa — 04/12/2026
 
 Se agregaron cinco pruebas SQL aisladas para `iniciar`: número ajeno, evento inexistente, acceso revocado, versión incorrecta y revisión negativa. Cada caso verifica rechazo y comparación completa sin cambios de sesiones, códigos e inicios. Pasaron las 38 pruebas del archivo de integración. No se repitió la suite completa porque sólo cambian pruebas y documentación; la última ejecución completa fue de 541 pruebas antes de estos cinco casos nuevos. Supabase v45 ACTIVE y rama de PR verificadas. No hay nuevo despliegue, cambios CRM, mensajes enviados ni modificaciones de datos reales. Esto amplía cobertura de denegaciones, no acredita concurrencia PostgreSQL entre conexiones ni WhatsApp real.
+
+
+### Preparación de concurrencia PostgreSQL v45 — 04/12/2026
+
+La suite nativa ahora carga agenda-inicio-atomico.sql; antes sólo cargaba la definición previa. Se agregaron tres escenarios con dos conexiones: dos inicios sobre igual revisión, reintento simultáneo del mismo evento y rollback de inicio con otro cliente esperando. Usan pg_stat_activity para comprobar espera real de bloqueo y no asumen que un temporizador prueba concurrencia.
+
+Validación realizada: node --check de la suite nativa y 38 pruebas SQL aisladas aprobadas. Los tres escenarios nuevos NO se ejecutaron: el entorno ya rechazó la apertura del socket Unix requerido por PostgreSQL; no se intentó eludir esa restricción. Deben ejecutarse en un entorno autorizado con PostgreSQL local mediante node --test tests/concurrencia/agenda-dialogo.test.mjs. No acceden a Supabase ni aceptan DATABASE_URL. No se declara concurrencia real validada ni se suma estos casos al total de pruebas pasadas. Supabase sigue v45; no hay despliegue ni cambio en datos reales, mensajes o CRM visual.
