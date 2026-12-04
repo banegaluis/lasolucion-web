@@ -3,6 +3,7 @@ import {fechaLocal} from './agenda-consulta.mjs';
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 export function tipoCliente(texto){
  const t=norm(texto);
+ if(/^(?:hola[ ,]+)?(?:(?:laso|lazo|lasso)[ ,]+)?(?:crear|crea|creame)\s+(?:un\s+)?cliente[.!]?$/i.test(t))return {tipo:'nuevo'};
  const code=t.match(/^confirmar alta ([0-9a-f]{8})$/);if(code)return {tipo:'confirmar',codigo:code[1]};
  if(/\b(?:cliente nuevo|nuevo cliente|alta de cliente|dar de alta (?:a )?(?:un |una )?cliente|creame (?:un )?cliente)\b/.test(t))return {tipo:'nuevo'};
  if(/\bclientes\b/.test(t)&&/\b(?:revisar|revisa|consultar|consulta|consultame|mostrame|decime|cuales|que|listar|listame|ver)\b/.test(t)&&!/\b(?:eliminar|borrar|modificar|cancelar)\b/.test(t))return {tipo:'listar'};

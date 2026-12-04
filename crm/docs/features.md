@@ -556,3 +556,10 @@ Admite frases completas como «cancelá el pedido», «Laso, cancelá el turno»
 ### Cancelación por receptor completo — 04/12/2026
 
 Ampliada la prueba del webhook firmado: prepara un segundo borrador, rechaza cancelación de número ajeno y firma falsa sin invalidar su código ni responder, acepta «Laso, cancelá el turno» del operador autorizado y rechaza después el código descartado. Comprueba que las cuatro órdenes sintéticas previas permanecen y todas las respuestas simuladas conservan el destino fijo. Pasaron las 39 pruebas del archivo de integración; no se repitió la suite completa ni hubo despliegue. v46 ACTIVE verificada. El transporte Meta es simulado: cero mensajes reales y cero escrituras en producción. No acredita voz ni entrega WhatsApp real; se amplió cobertura del receptor sin cambios funcionales o visuales del CRM.
+
+
+### v47: comando «Laso crear cliente» — 04/12/2026
+
+Se incorpora el comando exacto solicitado y variantes acotadas con saludo, coma y «crear un cliente». Sólo inicia el alta pendiente existente; no confirma ni escribe clientes/órdenes sin código escrito. Pruebas de cinco entradas positivas, seis negativas y preparación incompleta por texto/audio transcrito. No se amplía el reconocimiento de instrucciones compuestas. No resuelve todavía la conversación libre de alta: sigue necesitando completar datos con etiquetas; el alta existente combina cliente y turno.
+
+550 pruebas aprobadas, cero fallos. Desplegada v47 ACTIVE, archivos verificados. Sin cambios SQL, Meta, credenciales, destino, datos de negocio ni vista CRM. Cero mensajes de prueba. No se verificó Whisper o alta WhatsApp real. Rollback: paquete v46 del commit 080ed0c037f7a152209b97b70bb69969d9bd3831. Próxima prioridad: preguntas de alta de a un dato y continuidad segura, conservando confirmación exacta.
