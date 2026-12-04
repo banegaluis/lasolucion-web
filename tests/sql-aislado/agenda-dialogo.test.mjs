@@ -151,6 +151,34 @@ test('diálogo de agenda con PostgreSQL aislado y confirmación real de la RPC',
  assert.match(await send('inicio: 19:00'),/Turno preparado/);
  await send('cancelar');
  });
+ for(const fallo of ['timeout','json inválido','página incompleta','domicilio caído']){
+ await t.test(`recuperación de consulta: ${fallo}`,async()=>{
+ const viejo=await preparar(),antes=await count(),originalFetch=globalThis.fetch;
+ globalThis.fetch=async(url,options)=>{
+ if(fallo==='timeout')throw new DOMException('Timeout sintético','TimeoutError');
+ if(fallo==='json inválido')return new Response('{');
+ if(fallo==='página incompleta')return Response.json([{id:cliente,nombre_completo:'Cliente Sintético'}],{headers:{'content-range':'0-0/2'}});
+ if(new URL(url).pathname.endsWith('/clientes'))return originalFetch(url,options);
+ return new Response('{}',{status:503});
+ };
+ try{assert.match(await send('inicio: 19:00; fin: 20:00'),/anulé el código anterior/);}finally{globalThis.fetch=originalFetch;}
+ assert.match(await send('CONFIRMAR '+viejo),/no es válida/);assert.equal(await count(),antes);
+ await send('cancelar');
+ });
+ }
+ await t.test('si falla guardar la recuperación no afirma que anuló el código',async()=>{
+ const viejo=await preparar(),antes=await count(),originalFetch=globalThis.fetch;
+ const m=await mensaje('inicio: 19:00; fin: 20:00');let intentos=0;
+ globalThis.fetch=async()=>new Response('{}',{status:503});
+ try{await assert.rejects(dialogarAgenda(c,m,m.texto,async(cc,r,q)=>{
+ if(q.p_accion==='guardar'){intentos++;throw Error('base no disponible');}
+ return rpc(cc,r,q);
+ }),/base no disponible/);}finally{globalThis.fetch=originalFetch;}
+ assert.equal(intentos,1);assert.equal(await count(),antes);
+ // Límite explícito: sin escritura exitosa no puede prometer invalidación.
+ assert.equal((await db.query('select vigente from laso_agenda_privada.codigos where codigo=$1',[viejo])).rows[0].vigente,true);
+ await send('cancelar');
+ });
  await t.test('respuesta perdida después del commit no dispara una segunda escritura',async()=>{
  await preparar();const antes=await count();const m=await mensaje('inicio: 19:00; fin: 20:00');let escrituras=0;
  await assert.rejects(dialogarAgenda(c,m,m.texto,async(cc,r,q)=>{

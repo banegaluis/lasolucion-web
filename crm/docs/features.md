@@ -505,3 +505,10 @@ Se reprodujo un HTTP 503 de consulta al CRM durante una corrección: el receptor
 Regresiones aisladas: HTTP 503, rechazo del código anterior, conservación del horario corregido, preparación posterior y respuesta perdida después de commit sin segunda escritura. No se modifican SQL, permisos, HMAC, destinatario ni configuración Meta. La recuperación agrega una escritura únicamente ante el error previo a persistencia; el camino normal conserva sus llamadas. Límite: no resuelve una confirmación concurrente que llegue mientras la consulta CRM todavía está en curso; requiere endurecimiento transaccional adicional. Tampoco acredita entrega real de WhatsApp. Rollback técnico: restaurar el paquete del commit 6acde34256a4d5f46f77360d148ff11df3147ece (v43); esto reintroduce el comportamiento ante fallo de lectura aquí corregido, sin alterar el esquema ni las confirmaciones atómicas existentes. CRM visual sin cambios.
 
 Validación final: 533 pruebas aprobadas, cero fallos. Desplegada v44 ACTIVE; sus 11 archivos coinciden con el paquete previsto.
+
+
+### Matriz de fallos de recuperación v44 — 03/12/2026, Córdoba
+
+Cinco regresiones adicionales aisladas cubren timeout de consulta, JSON inválido, página incompleta de identidad, fallo específico de domicilio y caída de la escritura de recuperación. En los cuatro primeros casos el código anterior queda invalidado sin órdenes nuevas. Si falla también la escritura, se propaga el error sin afirmar recuperación: el código previo permanece vigente. Este límite queda probado explícitamente y requiere endurecimiento adicional, junto con la confirmación concurrente durante la consulta; no se presenta la v44 como solución completa de esos casos.
+
+Suite completa: 538 pruebas aprobadas, cero fallos. Supabase v44 ACTIVE verificada; sólo se versionan pruebas y documentación, sin redespliegue ni cambios en datos reales, transporte, credenciales o CRM visual. Las pruebas usan PGlite y HTTP simulado; no sustituyen concurrencia multiconexión, Whisper ni entrega WhatsApp reales. No se mide una mejora de latencia: el avance es cinco escenarios de regresión cubiertos.
