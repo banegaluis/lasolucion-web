@@ -573,3 +573,8 @@ El comando «Laso crear cliente» pide los datos de a uno y admite respuestas br
 ### Auditoría de alta independiente v50 — 04/12/2026
 
 Producción v50 ACTIVE: alta de cliente sin trabajo; snapshot de 11 archivos y cuatro pruebas locales aprobadas. RPC restringida a service_role. Pendiente vincular confirmación al resumen exacto ante cambios concurrentes; no se acredita aún esa garantía ni funcionamiento WhatsApp integral. Detalles y límites en docs/laso-auditoria-v50.md. Sin nuevo despliegue ni cambios de datos en esta auditoría.
+
+
+### Confirmación exacta de cliente v51 — 04/12/2026
+
+Alta independiente con código asociado al resumen vigente, validado en el evento persistido por la RPC. SÍ recuerda el código sin escribir. Reemplazar el borrador invalida la confirmación anterior. v51 ACTIVE y 11 archivos verificados; 568 pruebas locales aprobadas incluyendo casos SQL de idempotencia y rollback. Sin prueba integral WhatsApp ni concurrencia multiconexión. Detalles, límites y recuperación segura en docs/laso-confirmacion-cliente-v51.md.
