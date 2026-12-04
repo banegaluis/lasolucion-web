@@ -151,6 +151,19 @@ test('diálogo de agenda con PostgreSQL aislado y confirmación real de la RPC',
  assert.match(await send('inicio: 19:00'),/Turno preparado/);
  await send('cancelar');
  });
+ await t.test('límite v44: confirmación durante consulta puede adelantarse a la corrección',async()=>{
+ await db.exec('begin');const originalFetch=globalThis.fetch;
+ let liberar,avisar;const pausa=new Promise(resolve=>liberar=resolve),iniciada=new Promise(resolve=>avisar=resolve);let pendiente;
+ try{
+ await preparar();const resumen=await send('inicio: 21:00; fin: 22:00');
+ const codigo=resumen.match(/CONFIRMAR ([a-f0-9]{8})/)[1],antes=await count();
+ globalThis.fetch=async(url,options)=>{avisar();await pausa;return originalFetch(url,options);};
+ pendiente=send('inicio: 22:00; fin: 23:00');await iniciada;
+ assert.match(await send('CONFIRMAR '+codigo),/registrado correctamente/);
+ assert.equal(await count(),antes+1);
+ liberar();assert.match(await pendiente,/pedido cambió/i);
+ }finally{liberar();if(pendiente)await pendiente.catch(()=>{});globalThis.fetch=originalFetch;await db.exec('rollback');}
+ });
  for(const fallo of ['timeout','json inválido','página incompleta','domicilio caído']){
  await t.test(`recuperación de consulta: ${fallo}`,async()=>{
  const viejo=await preparar(),antes=await count(),originalFetch=globalThis.fetch;
