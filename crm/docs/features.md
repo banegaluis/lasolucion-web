@@ -578,3 +578,8 @@ Producción v50 ACTIVE: alta de cliente sin trabajo; snapshot de 11 archivos y c
 ### Confirmación exacta de cliente v51 — 04/12/2026
 
 Alta independiente con código asociado al resumen vigente, validado en el evento persistido por la RPC. SÍ recuerda el código sin escribir. Reemplazar el borrador invalida la confirmación anterior. v51 ACTIVE y 11 archivos verificados; 568 pruebas locales aprobadas incluyendo casos SQL de idempotencia y rollback. Sin prueba integral WhatsApp ni concurrencia multiconexión. Detalles, límites y recuperación segura en docs/laso-confirmacion-cliente-v51.md.
+
+
+### v52 — Dirección libre durante alta independiente (04/12/2026)
+
+Respuestas como «Calle Prueba 123, Córdoba» completan el domicilio cuando Laso está preguntando dirección, conservando correcciones etiquetadas. Prueba integral aislada del receptor firmado hasta registro único de cliente, sin orden y sin envíos reales. 574 pruebas locales aprobadas; v52 ACTIVE y archivos verificados. Límites y rollback en docs/laso-confirmacion-cliente-v51.md.

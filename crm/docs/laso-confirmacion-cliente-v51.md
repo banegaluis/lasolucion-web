@@ -20,3 +20,14 @@ Si el receptor nuevo falla, restaurar el paquete v50 conservando la RPC endureci
 ## Ampliación de regresiones — 04/12/2026
 
 Se volvió a verificar v51 ACTIVE y la definición desplegada de laso_confirmar_cliente. Se agregaron cuatro casos SQL aislados: cancelación estándar (cancelado=true/listo=false) sin registros, evento con acceso/perfil/versión/número ajenos, autorización revocada o número distinto y teléfono duplicado con prefijo internacional. El grupo ampliado pasó 11 pruebas (10 casos y contenedor), sin fallos. No se repitió la suite completa: el resultado anterior de 568 pertenece al despliegue previo. No hubo cambios de lógica, migraciones ni despliegue, datos reales o mensajes. El doble local de bot_autorizar comprueba el consumo del contrato, no sustituye una auditoría de esa función real. Concurrencia multiconexión y entrega WhatsApp siguen pendientes.
+
+
+## v52: dirección libre y prueba integral aislada — 04/12/2026
+
+Corregido el caso «Calle Prueba 123, Córdoba»: antes se interpretaba como edición del campo calle y no completaba el número. Ahora, sólo cuando se espera dirección y la respuesta contiene calle/número sin etiquetas o separadores de campos, se interpreta como domicilio completo. Conserva correcciones explícitas con dos puntos y evita activar este comportamiento sin contexto.
+
+574 pruebas locales aprobadas, cero fallos. Nueva integración con receptor real, HMAC, persistencia de eventos/borradores y RPC de confirmación en PGlite: preguntas sucesivas, corrección de teléfono, código anterior rechazado, SÍ sin escritura, código vigente crea un cliente y domicilio sin orden, evento duplicado no repite respuesta ni alta, firma falsa y número ajeno no escriben ni reciben respuesta. Destino fijo comprobado en cada envío simulado. La prueba fallaba antes del cambio y pasa después.
+
+Desplegada v52 ACTIVE; los 11 archivos coinciden con el paquete probado y POST sin firma devuelve 403. Sólo cambia clientes-alta.mjs; sin cambios SQL, credenciales, Meta o CRM visual. Cero mensajes o clientes sintéticos en producción. El transporte y autorización se simulan en la integración; no acredita entrega real de WhatsApp, transcripción de audio real ni concurrencia multiconexión. La suite total incluye regresiones históricas además del receptor actual.
+
+Rollback: paquete supabase/releases/cliente-independiente del commit 3b9276b6c57b79c19d94f74890dc9c1da8f4e214, conservando la RPC con confirmación exacta. No requiere cambios de datos o credenciales.

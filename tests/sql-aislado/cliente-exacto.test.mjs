@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHmac} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 
@@ -72,6 +73,57 @@ test('cliente independiente con confirmación exacta en SQL aislado',async t=>{
  await t.test('permisos mínimos de ejecución',async()=>{
   const r=(await db.query("select has_function_privilege('anon','laso_confirmar_cliente(text,integer,text)','EXECUTE') a,has_function_privilege('authenticated','laso_confirmar_cliente(text,integer,text)','EXECUTE') u,has_function_privilege('service_role','laso_confirmar_cliente(text,integer,text)','EXECUTE') s")).rows[0];
   assert.deepEqual(r,{a:false,u:false,s:true});
+ });
+ await t.test('receptor firmado completa alta, corrige resumen, confirma una vez y conserva destino',async()=>{
+  await preparar();await db.exec('truncate bot_borradores,laso_altas_pendientes');
+  const anterior={fetch:globalThis.fetch,Deno:globalThis.Deno,info:console.info,warn:console.warn};
+  let handler,seq=0;const replies=[];
+  const env={WHATSAPP_BOT_MODO:'interno',WHATSAPP_APP_SECRET:'clave-sintetica',WHATSAPP_VERIFY_TOKEN:'local',WHATSAPP_PHONE_NUMBER_ID:'1431267843408523',SUPABASE_URL:'https://local.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'local',WHATSAPP_ACCESS_TOKEN:'local'};
+  globalThis.Deno={env:{get:k=>env[k]},serve:h=>handler=h};console.info=console.warn=()=>{};
+  globalThis.fetch=async(url,options={})=>{
+   const u=new URL(url),q=options.body?JSON.parse(options.body):{};
+   if(u.hostname==='graph.facebook.com'){
+    assert.equal(u.pathname,'/v27.0/1431267843408523/messages');assert.equal(q.to,'543512143961');replies.push(q.text.body);return Response.json({messages:[{id:'sintetico'}]});
+   }
+   assert.equal(u.hostname,'local.supabase.co');
+   if(u.pathname.endsWith('/rpc/bot_autorizar'))return Response.json([{acceso_id:acceso,perfil_id:perfil,version:1}]);
+   if(u.pathname.endsWith('/rpc/laso_agenda_conversar')){assert.equal(q.p_accion,'leer');return Response.json({estado:'ok',sesion:null});}
+   if(u.pathname.endsWith('/bot_borradores')){
+    const old=await db.query('select 1 from bot_borradores where evento_id=$1',[q.evento_id]);if(old.rows.length)return Response.json([]);
+    await db.query('insert into bot_borradores(evento_id,acceso_id,perfil_id,version_acceso,numero,tipo,texto) values($1,$2,$3,$4,$5,$6,$7)',[q.evento_id,q.acceso_id,q.perfil_id,q.version_acceso,q.numero,q.tipo,q.texto]);return Response.json([q]);
+   }
+   if(u.pathname.endsWith('/laso_altas_pendientes')){
+    if(options.method==='POST'){
+     await db.query('insert into laso_altas_pendientes(codigo,acceso_id,perfil_id,version_acceso,datos) values($1,$2,$3,$4,$5)',[q.codigo,q.acceso_id,q.perfil_id,q.version_acceso,q.datos]);return new Response(null,{status:201});
+    }
+    assert.equal(u.searchParams.get('acceso_id'),'eq.'+acceso);assert.equal(u.searchParams.get('perfil_id'),'eq.'+perfil);
+    return Response.json((await db.query('select * from laso_altas_pendientes order by creado desc,id desc limit 1')).rows);
+   }
+   if(u.pathname.endsWith('/rpc/laso_confirmar_cliente'))return Response.json((await db.query('select laso_confirmar_cliente($1,$2,$3) r',[q.p_numero,q.p_version,q.p_evento])).rows[0].r);
+   throw Error('Ruta no simulada: '+u.pathname);
+  };
+  const http=async(texto,{from='5493512143961',firma=true,id='wamid.cliente.'+(++seq)}={})=>{
+   const raw=JSON.stringify({object:'whatsapp_business_account',entry:[{changes:[{field:'messages',value:{metadata:{phone_number_id:env.WHATSAPP_PHONE_NUMBER_ID},messages:[{from,id,timestamp:String(Math.floor(Date.now()/1000)),type:'text',text:{body:texto}}]}}]}]});
+   const hash=createHmac('sha256',env.WHATSAPP_APP_SECRET).update(raw).digest('hex');
+   return handler(new Request('https://local.invalid',{method:'POST',body:raw,headers:{'x-hub-signature-256':'sha256='+(firma?hash:'0'.repeat(64))}}));
+  };
+  try{
+   await import('../../supabase/releases/cliente-independiente/index.js');
+   for(const [texto,patron] of [['Laso crear cliente',/nombre y apellido/],['Juan Sintético',/dirección completa/],['Calle Prueba 123, Córdoba',/teléfono/],['3510000000',/CONFIRMAR ALTA/]]){
+    assert.equal((await http(texto)).status,200);assert.match(replies.at(-1),patron);
+   }
+   const viejo=replies.at(-1).match(/CONFIRMAR ALTA ([0-9a-f]{8})/)[1];
+   await http('SÍ');assert.match(replies.at(-1),new RegExp(viejo));assert.equal((await contar()).clientes,0);
+   await http('teléfono: 3510000001');const nuevo=replies.at(-1).match(/CONFIRMAR ALTA ([0-9a-f]{8})/)[1];assert.notEqual(nuevo,viejo);
+   await http('CONFIRMAR ALTA '+viejo);assert.match(replies.at(-1),/no corresponde/);assert.equal((await contar()).clientes,0);
+   const n=replies.length;
+   assert.equal((await http('CONFIRMAR ALTA '+nuevo,{firma:false})).status,403);
+   assert.equal((await http('CONFIRMAR ALTA '+nuevo,{from:'5493510000000'})).status,200);assert.equal(replies.length,n);assert.equal((await contar()).clientes,0);
+   await http('CONFIRMAR ALTA '+nuevo,{id:'wamid.confirmacion-unica'});assert.match(replies.at(-1),/Cliente guardado correctamente/);
+   assert.deepEqual(await contar(),{clientes:1,direcciones:1,ordenes:0});
+   const enviadas=replies.length;await http('CONFIRMAR ALTA '+nuevo,{id:'wamid.confirmacion-unica'});assert.equal(replies.length,enviadas);
+   assert.deepEqual(await contar(),{clientes:1,direcciones:1,ordenes:0});
+  }finally{globalThis.fetch=anterior.fetch;globalThis.Deno=anterior.Deno;console.info=anterior.info;console.warn=anterior.warn;}
  });
  }finally{await db.close();}
 });

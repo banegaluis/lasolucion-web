@@ -32,7 +32,10 @@ export function siguienteDatoAlta(d){
 }
 export function extraerAlta(texto,base={}){
  const d={...base,solo_cliente:true,guiada:true};delete d.listo;delete d.pregunta;
- for(const piece of String(texto||'').split(/[;\n]/)){
+ // Una dirección libre que empieza con Calle no es una corrección del campo calle.
+ const entrada=String(texto||'').trim();
+ const direccionLibre=base.pregunta==='direccion'&&!/[;:\n]/.test(entrada)&&/^calle\s+.+\s+\d{1,8}(?:\s*,.*)?$/i.test(entrada);
+ for(const piece of (direccionLibre?'dirección: '+entrada:entrada).split(/[;\n]/)){
   const m=piece.trim().match(/^(nombre(?: completo)?|apellido|tel[eé]fono|direcci[oó]n|calle|n[uú]mero|ciudad|provincia)\s*(?::|\s)\s*(.+)$/i);
   if(!m)continue;
   const k=norm(m[1]),v=m[2].trim().slice(0,180);
@@ -87,3 +90,4 @@ export async function gestionarCliente(c,m,p,texto,rest){
  const loc=norm(d.ciudad)===norm(d.provincia)?d.ciudad:[d.ciudad,d.provincia].join(', ');
  return 'Cliente pendiente de guardar:\nNombre: '+d.nombre+' '+d.apellido+'\nDirección: '+d.calle+' '+d.numero+', '+loc+'\nTeléfono: '+d.telefono+'\n¿Confirmás que guarde al cliente? Escribí CONFIRMAR ALTA '+codigo+'. No se creará ningún trabajo.';
 }
+

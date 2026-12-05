@@ -35,3 +35,14 @@ test('resumen muestra el código realmente persistido',async()=>{
  assert.ok(body.includes('CONFIRMAR ALTA '+escrito.codigo));assert.equal(escrito.datos.telefono,'3510000001');assert.doesNotMatch(body,/Respondé SÍ/);
  }finally{globalThis.fetch=anterior;}
 });
+test('Calle al inicio sólo interpreta domicilio completo cuando se está pidiendo dirección',()=>{
+ const base=extraerAlta('nombre: Juan Sintético').datos;
+ const d=extraerAlta('Calle Prueba 123, Córdoba',base).datos;
+ assert.equal(d.calle,'Calle Prueba');assert.equal(d.numero,'123');assert.equal(d.pregunta,'telefono');
+ const etiquetada=extraerAlta('calle: Prueba',base).datos;
+ assert.equal(etiquetada.calle,'Prueba');assert.equal(etiquetada.numero,undefined);assert.equal(etiquetada.pregunta,'direccion');
+ const sinContexto=extraerAlta('Calle Prueba 123, Córdoba').datos;
+ assert.equal(sinContexto.numero,undefined);assert.equal(sinContexto.pregunta,'nombre');
+ const varios=extraerAlta('calle: Prueba; número: 123; ciudad: Córdoba; provincia: Córdoba',base).datos;
+ assert.equal(varios.numero,'123');assert.equal(varios.calle,'Prueba');
+});
