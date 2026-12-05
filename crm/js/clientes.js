@@ -40,19 +40,13 @@
         return true;
     }
 
-    function ordenesLocales() {
-        if (typeof window.obtenerOrdenes === "function") return window.obtenerOrdenes();
-        try { return JSON.parse(localStorage.getItem("ordenes") || "[]"); } catch { return []; }
-    }
-
+    let ordenesReales = [], trabajosDisponibles = false;
     function trabajos(cliente) {
-        const nombre = String(cliente.nombre_completo || cliente.nombre || "").trim().toLowerCase();
-        const telefono = tel(cliente.telefono_principal);
-        const lista = ordenesLocales().filter(o => String(o.clienteIdSupabase || "") === String(cliente.id) || (nombre && String(o.cliente || "").trim().toLowerCase() === nombre) || (telefono && tel(o.telefono) === telefono));
+        const lista = ordenesReales.filter(o => o.cliente_id === cliente.id);
         const terminadas = lista.filter(o => String(o.estado || "").toLowerCase() === "terminado");
         const ordenadas = [...lista].sort((a, b) => new Date(b.fecha || 0) - new Date(a.fecha || 0));
-        const futuras = [...lista].filter(o => String(o.estado || "").toLowerCase() !== "terminado" && o.fecha).sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
-        return { total: lista.length, terminadas: terminadas.length, ultimo: ordenadas[0] || null, proxima: futuras[0] || null };
+        const futuras = [...lista].filter(o => !["terminado", "cancelado"].includes(String(o.estado || "").toLowerCase()) && o.fecha && String(o.fecha).slice(0,10) >= new Intl.DateTimeFormat("en-CA", {timeZone:"America/Argentina/Cordoba"}).format(new Date())).sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
+        return { total: trabajosDisponibles ? lista.length : "—", terminadas: trabajosDisponibles ? terminadas.length : "—", ultimo: ordenadas[0] || null, proxima: futuras[0] || null };
     }
 
     function fecha(v) { const d = new Date(v); return v && !Number.isNaN(d.getTime()) ? d.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" }) : ""; }
@@ -65,8 +59,11 @@
         const r = await window.ClientesSupabaseService.listarClientes({ busqueda: estado.busqueda, incluirInactivos: true });
         if (!r.ok) { mensaje(textoError(r.error), "error"); renderEstado("error", "No se pudieron cargar los clientes", textoError(r.error)); return; }
         estado.todos = r.data || [];
+        try { ordenesReales = (await window.CarpetaClienteService.trabajos()).map(o => ({...o, trabajo: o.titulo, fecha: o.fecha_programada})); trabajosDisponibles = true; }
+        catch (_) { ordenesReales = []; trabajosDisponibles = false; mensaje("No se pudieron cargar los trabajos de Supabase.", "error"); }
+
         aplicarFiltros();
-        mensaje(estado.todos.length ? "" : "No hay clientes para mostrar.");
+        if (trabajosDisponibles) mensaje(estado.todos.length ? "" : "No hay clientes para mostrar.");
     }
 
     function aplicarFiltros() {
@@ -89,7 +86,7 @@
         $("metricTotalClientes").textContent = total;
         $("metricClientesActivos").textContent = activos;
         $("metricClientesInactivos").textContent = total - activos;
-        $("metricTrabajosTerminados").textContent = estado.todos.reduce((acc, c) => acc + trabajos(c).terminadas, 0);
+        $("metricTrabajosTerminados").textContent = trabajosDisponibles ? estado.todos.reduce((acc, c) => acc + trabajos(c).terminadas, 0) : "—";
     }
 
     function icono() { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM3.8 19a4.8 4.8 0 0 1 9.4 0M16 11.2a2.5 2.5 0 1 0 0-5M14.8 14.2A4.3 4.3 0 0 1 20.2 19"/></svg>'; }
@@ -102,7 +99,7 @@
         const lista = $("listaClientes"); lista.innerHTML = "";
         if (!estado.clientes.length) { renderEstado(estado.todos.length ? "no-results" : "empty", estado.todos.length ? "No encontramos clientes con esos filtros" : "Todavía no hay clientes registrados", estado.todos.length ? "Probá ajustar la búsqueda, el estado o el orden del listado." : "Los clientes que cargues podrán reutilizarse en nuevas órdenes, presupuestos e informes."); return; }
         estado.clientes.forEach(c => {
-            const d = direccionPrincipal(c), t = trabajos(c), ultimo = t.ultimo ? `${t.ultimo.trabajo || t.ultimo.descripcion || "Último trabajo"}${t.ultimo.fecha ? ` · ${fecha(t.ultimo.fecha)}` : ""}` : "Sin trabajos";
+            const d = direccionPrincipal(c), t = trabajos(c), ultimo = t.ultimo ? `${t.ultimo.trabajo || t.ultimo.descripcion || "Último trabajo"}${t.ultimo.fecha ? ` · ${fecha(t.ultimo.fecha)}` : ""}` : trabajosDisponibles ? "Sin trabajos" : "Trabajos no disponibles";
             const el = document.createElement("article"); el.className = `cliente-card role-order-card ${String(c.id) === String(estado.seleccionado) ? "is-active" : ""}`;
             el.innerHTML = `<div class="cliente-card-main"><h3>${esc(c.nombre_completo || c.nombre)}</h3><p>${esc(c.telefono_principal || "Sin teléfono principal")}${c.email ? ` · ${esc(c.email)}` : ""}</p><small>${esc(d?.direccion_completa || "Sin dirección principal")}</small><div class="cliente-card-meta"><span class="cliente-status ${c.activo ? "is-active" : "is-inactive"}">${c.activo ? "Activo" : "Inactivo"}</span><span class="cliente-meta-item"><strong>${t.total}</strong><span>órdenes</span></span><span class="cliente-meta-item"><strong>${t.terminadas}</strong><span>terminadas</span></span><span class="cliente-meta-item"><span>${esc(ultimo)}</span></span></div></div><div class="cliente-card-actions"><button type="button" class="role-action-button primary" data-action="ver-cliente" data-client-id="${esc(c.id)}">Ver</button><button type="button" class="role-action-button" data-action="editar-cliente" data-client-id="${esc(c.id)}">Editar</button><button type="button" class="role-action-button danger" data-action="toggle-cliente" data-client-id="${esc(c.id)}">${c.activo ? "Desactivar" : "Reactivar"}</button></div>`;
             lista.appendChild(el);
@@ -114,7 +111,12 @@
         const c = seleccionado();
         if (!c) { $("clienteDetalle").innerHTML = '<section class="clientes-state-card"><h2>Seleccioná un cliente</h2><p>El detalle mostrará datos, direcciones y resumen de trabajos.</p></section>'; return; }
         const d = direccionPrincipal(c), t = trabajos(c);
-        $("clienteDetalle").innerHTML = `<section class="clientes-detail-card cliente-detail-card"><header><div><p class="clientes-eyebrow">Ficha del cliente</p><h2>${esc(c.nombre_completo || c.nombre)}</h2><p>${esc(c.telefono_principal || "Sin teléfono")}</p></div><span class="cliente-status ${c.activo ? "is-active" : "is-inactive"}">${c.activo ? "Activo" : "Inactivo"}</span></header><dl class="cliente-data">${c.telefono_alternativo ? `<div><dt>Teléfono alternativo</dt><dd>${esc(c.telefono_alternativo)}</dd></div>` : ""}${c.email ? `<div><dt>Email</dt><dd>${esc(c.email)}</dd></div>` : ""}${c.dni ? `<div><dt>DNI</dt><dd>${esc(c.dni)}</dd></div>` : ""}<div><dt>Dirección principal</dt><dd>${esc(d?.direccion_completa || "Sin dirección principal")}</dd></div><div><dt>Notas</dt><dd>${esc(c.notas || "Sin notas cargadas")}</dd></div></dl><div class="cliente-job-summary"><span>Resumen de trabajos</span><strong>${t.total} órdenes · ${t.terminadas} terminadas</strong><p>${t.ultimo ? `Última orden: ${esc(t.ultimo.trabajo || t.ultimo.descripcion || "Trabajo")} ${t.ultimo.fecha ? `· ${fecha(t.ultimo.fecha)}` : ""}` : "Sin trabajos registrados"}</p><p>${t.proxima ? `Próxima orden: ${esc(t.proxima.trabajo || t.proxima.descripcion || "Trabajo")} ${fecha(t.proxima.fecha)}` : "Sin próxima orden"}</p></div><div class="cliente-actions"><button type="button" class="primary" class="role-action-button" data-action="editar-cliente">Editar cliente</button><button type="button" class="role-action-button" data-action="nueva-direccion">Agregar dirección</button><button type="button" class="role-action-button" data-action="nueva-orden-cliente">Nueva orden para este cliente</button><button type="button" class="role-action-button danger" data-action="toggle-cliente">${c.activo ? "Desactivar" : "Reactivar"}</button></div><h3>Direcciones</h3><div class="cliente-direcciones">${(c.direcciones_clientes || []).map(renderDireccion).join("") || "<p>No hay direcciones cargadas.</p>"}</div></section>`;
+        $("clienteDetalle").innerHTML = `<section class="clientes-detail-card cliente-detail-card"><header><div><p class="clientes-eyebrow">Ficha del cliente</p><h2>${esc(c.nombre_completo || c.nombre)}</h2><p>${esc(c.telefono_principal || "Sin teléfono")}</p></div><span class="cliente-status ${c.activo ? "is-active" : "is-inactive"}">${c.activo ? "Activo" : "Inactivo"}</span></header><dl class="cliente-data">${c.telefono_alternativo ? `<div><dt>Teléfono alternativo</dt><dd>${esc(c.telefono_alternativo)}</dd></div>` : ""}${c.email ? `<div><dt>Email</dt><dd>${esc(c.email)}</dd></div>` : ""}${c.dni ? `<div><dt>DNI</dt><dd>${esc(c.dni)}</dd></div>` : ""}<div><dt>Dirección principal</dt><dd>${esc(d?.direccion_completa || "Sin dirección principal")}</dd></div><div><dt>Notas</dt><dd>${esc(c.notas || "Sin notas cargadas")}</dd></div></dl><div class="cliente-job-summary"><span>Resumen de trabajos</span><strong>${t.total} órdenes · ${t.terminadas} terminadas</strong><p>${t.ultimo ? `Última orden: ${esc(t.ultimo.trabajo || t.ultimo.descripcion || "Trabajo")} ${t.ultimo.fecha ? `· ${fecha(t.ultimo.fecha)}` : ""}` : trabajosDisponibles ? "Sin trabajos registrados" : "No se pudieron cargar los trabajos"}</p><p>${t.proxima ? `Próxima orden: ${esc(t.proxima.trabajo || t.proxima.descripcion || "Trabajo")} ${fecha(t.proxima.fecha)}` : trabajosDisponibles ? "Sin próxima orden" : "Próxima orden no disponible"}</p></div><div class="cliente-actions"><button type="button" class="primary" class="role-action-button" data-action="editar-cliente">Editar cliente</button><button type="button" class="role-action-button" data-action="nueva-direccion">Agregar dirección</button><button type="button" class="role-action-button" data-action="nueva-orden-cliente">Nueva orden para este cliente</button><button type="button" class="role-action-button danger" data-action="toggle-cliente">${c.activo ? "Desactivar" : "Reactivar"}</button></div><h3>Direcciones</h3><div class="cliente-direcciones">${(c.direcciones_clientes || []).map(renderDireccion).join("") || "<p>No hay direcciones cargadas.</p>"}</div></section>`;
+        const carpeta = document.createElement("section");
+        carpeta.className = "clientes-detail-card cliente-carpeta";
+        $("clienteDetalle").appendChild(carpeta);
+        window.mostrarCarpetaCliente(c.id, carpeta);
+
     }
 
     function renderDireccion(d) { return `<article class="cliente-address ${d.activo ? "" : "is-inactive"}"><div><strong>${esc(d.alias || "Dirección")}</strong><span>${esc(d.direccion_completa || "")}</span><div class="cliente-card-meta">${d.es_principal ? '<em class="is-primary">Principal</em>' : ""}${!d.activo ? "<em>Inactiva</em>" : ""}</div></div><div class="cliente-address-actions"><button type="button" class="role-action-button" data-action="editar-direccion" data-address-id="${esc(d.id)}">Editar</button>${d.activo && !d.es_principal ? `<button type="button" class="role-action-button" data-action="principal-direccion" data-address-id="${esc(d.id)}">Principal</button>` : ""}${d.activo ? `<button type="button" class="role-action-button danger" data-action="desactivar-direccion" data-address-id="${esc(d.id)}">Desactivar</button>` : ""}</div></article>`; }

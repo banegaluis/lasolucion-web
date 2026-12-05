@@ -3,7 +3,7 @@
     const $ = id => document.getElementById(id);
     const money = value => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 2 }).format(value);
     const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" })[c]);
-    let draftKey;
+    let draftKey, guardandoCrm = false;
     function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
     function addItem(item = {}) {
         const row = document.createElement("div"); row.className = "presupuesto-item";
@@ -43,6 +43,26 @@
         $("presupuestosRoot").hidden = false;
         let draft; try { draft = JSON.parse(localStorage.getItem(draftKey) || "null"); } catch (_) {}
         load(draft || {});
+        window.PresupuestosClienteService.listarClientes().then(clientes => {
+            for (const c of clientes) { const o = document.createElement("option"); o.value=c.id; o.textContent=`${c.nombre_completo} · ${c.id.slice(-8)}`; $("clienteCrm").appendChild(o); }
+            $("guardarCrm").disabled=false;
+        }).catch(() => { $("guardarCrm").disabled=true; });
+        $("guardarCrm").addEventListener("click", async () => {
+            if (guardandoCrm) return;
+            const d=read(), clienteId=$("clienteCrm").value;
+            if (!clienteId || !$("presupuestoForm").reportValidity() || !d.items.length) { $("estado").textContent="Seleccioná el cliente del CRM y completá el presupuesto."; return; }
+            const huella=JSON.stringify({clienteId,d});
+            const nombre=$("clienteCrm").selectedOptions[0].textContent;
+            if (!confirm(`Guardar presupuesto para ${nombre}\nID: ${clienteId}\nNombre en documento: ${d.cliente}\nDirección: ${d.direccion || "Sin dirección"}\nRubro: ${d.rubro}\n${d.fecha} · ${d.alcance}\n${d.items.map(i=>`${i.descripcion}: ${i.cantidad} × ${money(i.precio)}`).join("\n")}\nCondiciones: ${d.condiciones || "Sin condiciones adicionales"}\nImporte estimado: ${d.estimado ? "Sí" : "No"}\nTotal: ${money(d.items.reduce((s,i)=>s+Math.round(subtotal(i)*100),0)/100)}\nNo genera deuda ni envía mensajes.`)) return;
+            guardandoCrm=true; $("guardarCrm").disabled=true;
+            try {
+                // Persistir la solicitud antes de enviar permite reintentar tras una respuesta perdida.
+                const solicitud=window.PresupuestosClienteService.solicitudPersistida(localStorage,draftKey+".crm",huella,()=>crypto.randomUUID());
+                await window.PresupuestosClienteService.guardar(solicitud.id,clienteId,d);
+                $("estado").textContent=`Presupuesto guardado en CRM para ${nombre}. No se creó deuda.`;
+            } catch (error) { $("estado").textContent=error.message || "No se pudo verificar el guardado."; }
+            finally { guardandoCrm=false; $("guardarCrm").disabled=false; }
+        });
         $("agregarItem").addEventListener("click", () => { addItem(); render(); });
         $("presupuestoForm").addEventListener("input", render);
         $("guardarBorrador").addEventListener("click", save);

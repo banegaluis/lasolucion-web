@@ -581,3 +581,8 @@ button.danger,
 .clientes-check { align-self: end; }
 @media (max-width: 1023px) { .clientes-form-grid, .clientes-person-grid, .clientes-address-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .clientes-form-grid .span-2, .clientes-form-grid .span-full, .clientes-full-field { grid-column: 1 / -1; } }
 @media (max-width: 767px) { .clientes-form-grid, .clientes-person-grid, .clientes-address-grid { grid-template-columns: 1fr; } .clientes-form-grid .span-2, .clientes-form-grid .span-full, .clientes-full-field { grid-column: 1 / -1; } }
+
+/* Carpeta dentro de la ficha: filas legibles sin desplazamiento horizontal. */
+.cliente-carpeta { min-width: 0; overflow-wrap: anywhere; }
+.cliente-carpeta summary { cursor: pointer; padding-block: 12px; min-height: 44px; }
+.cliente-carpeta li { margin-block: 12px; line-height: 1.5; }
