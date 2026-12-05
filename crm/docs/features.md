@@ -143,3 +143,15 @@ Actualizado: 28/09/2026. Base de esta etapa: `5d49df9`.
 - Confirmación de cambios, revocación, protección frente a edición concurrente e historial automático.
 - Vista de actividad filtrada; sin actividad ficticia. La conexión WhatsApp sigue pendiente.
 - Base con RLS aplicada; pruebas de permisos e historial aprobadas. Ver [Accesos del bot](bot-accesos.md).
+
+## Carpeta de cliente (rama en revisión)
+
+Lectura real por cliente_id de trabajos, presupuestos y Caja; acceso financiero de administrador, cobros no aplicados y saldo parcial sin duplicar históricos. Guardado explícito de presupuesto con RPC atómica propuesta, preservando PDF y borrador local. No publicado ni migrado. Alcance, rollback y limitaciones: [carpeta-cliente.md](carpeta-cliente.md).
+
+### Presupuestos: reintentos de versiones y resumen completo (sin publicar)
+
+Se conserva UUID por documento al volver a una versión anterior y se falla cerrado si el historial local no puede validarse. Confirmación ampliada con condiciones, dirección e importe estimado. 90 pruebas pasadas; límites entre dispositivos/pestañas en docs/carpeta-cliente.md.
+
+### Carpeta: descartar lecturas de una sesión reemplazada (sin publicar)
+
+Identidad y rol se verifican de nuevo al finalizar la carga. Cambio de cuenta, pérdida de rol o sesión inválida impiden entregar la respuesta anterior a la vista. Dos regresiones fallaban antes del cambio; 92 pruebas pasadas después. No altera permisos/RLS ni producción.
