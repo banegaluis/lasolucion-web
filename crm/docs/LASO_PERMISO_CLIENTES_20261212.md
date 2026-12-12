@@ -21,3 +21,7 @@ Revertir el commit retira la opción del catálogo. Para restaurar el CHECK ante
 La propuesta bloquea la tabla antes de verificar la definición exacta de la restricción validada. Si fue modificada, eliminada o está sin validar, aborta sin reemplazarla. Limita la espera de bloqueo a dos segundos y cada sentencia a diez segundos. Repetir una migración ya aplicada también exige revisión: no elimina permisos para adaptarse al catálogo anterior.
 
 Siete pruebas específicas aprobadas: catálogo y SQL aislado, con cuatro variantes de deriva del esquema, conservación de filas y rollback. No se verificó contención real entre conexiones; PGlite prueba la precondición y la atomicidad, no la espera bajo carga. No aplicada en producción.
+
+## Prueba del panel — 12/12/2026
+
+Nueve pruebas aprobadas al combinar el catálogo con cuatro recorridos del controlador real `botAccesos.js`: opción inicialmente desmarcada, revisión previa y guardado único con versión; volver a editar descarta el resumen; errores simulados de revocación/conflicto no anuncian éxito; carga denegada mantiene el panel oculto. El servicio se intercepta y el DOM es mínimo: no verifica renderizado ni RLS real. No se enviaron datos reales. Comando: `node --test tests/bot-accesos-panel.test.cjs tests/bot-accesos.test.cjs`. Safari/iPhone y activación siguen pendientes.
