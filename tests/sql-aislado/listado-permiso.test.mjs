@@ -18,3 +18,20 @@ test('ampliación del catálogo conserva accesos y rechaza permisos desconocidos
  assert.deepEqual((await db.query('select * from bot_accesos')).rows,antes);
  }finally{await db.close();}
 });
+
+test('aborta sin reemplazar restricciones cambiadas, ausentes o no validadas',async()=>{
+ for(const variante of ['adicional','ausente','no_validada','logica_distinta']){
+  const db=new PGlite();
+  try{
+   await db.exec(`create table bot_accesos(id integer, permisos text[]);insert into bot_accesos values(1,ARRAY['agenda.consultar']);`);
+   const conocidos="ARRAY['gastos.registrar','cobros.registrar','deudas.registrar','movimientos.ver_propios','deudas.consultar','caja.consultar','agenda.consultar','agenda.registrar']::text[]";
+   if(variante!=='ausente')await db.exec(`alter table bot_accesos add constraint bot_accesos_permisos_check check (${variante==='logica_distinta'?'true':`permisos <@ (${conocidos}${variante==='adicional'?" || ARRAY['otro.consultar']::text[]":''})`}) ${variante==='no_validada'?'not valid':''}`);
+   const consulta="select pg_get_constraintdef(oid) as definicion,convalidated from pg_constraint where conrelid='bot_accesos'::regclass";
+   const antes=(await db.query(consulta)).rows;
+   await assert.rejects(db.exec(readFileSync('experimental/clientes/permiso.sql','utf8')),e=>e.code==='55000');
+   await db.exec('rollback');
+   assert.deepEqual((await db.query(consulta)).rows,antes,variante);
+   assert.deepEqual((await db.query('select * from bot_accesos')).rows,[{id:1,permisos:['agenda.consultar']}]);
+  }finally{await db.close();}
+ }
+});

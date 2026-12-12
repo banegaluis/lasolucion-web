@@ -15,3 +15,9 @@ Solo después de verificar el panel publicado, el administrador podrá editar el
 ## Reversión y límites
 
 Revertir el commit retira la opción del catálogo. Para restaurar el CHECK anterior, comprobar primero que ningún acceso tenga el nuevo permiso; no revocarlo automáticamente para forzar una reversión. No hay datos de clientes que restaurar. No se verificó Safari/iPhone ni se enviaron mensajes reales. Producción permanece en v59; este PR no altera Meta, credenciales, números ni Caja.
+
+## Endurecimiento de la migración
+
+La propuesta bloquea la tabla antes de verificar la definición exacta de la restricción validada. Si fue modificada, eliminada o está sin validar, aborta sin reemplazarla. Limita la espera de bloqueo a dos segundos y cada sentencia a diez segundos. Repetir una migración ya aplicada también exige revisión: no elimina permisos para adaptarse al catálogo anterior.
+
+Siete pruebas específicas aprobadas: catálogo y SQL aislado, con cuatro variantes de deriva del esquema, conservación de filas y rollback. No se verificó contención real entre conexiones; PGlite prueba la precondición y la atomicidad, no la espera bajo carga. No aplicada en producción.
