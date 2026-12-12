@@ -1,3 +1,4 @@
+import {normalizarTelefono} from './contactos-alta.mjs';
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const preguntas={nombre:'¿Cuál es el nombre y apellido del cliente?',direccion:'¿Cuál es su dirección completa (calle, número y localidad)?',telefono:'¿Cuál es su teléfono?'};
 export function tipoCliente(texto){
@@ -6,6 +7,12 @@ export function tipoCliente(texto){
  // una negación, una cita o una instrucción adicional.
  const alta=t.replace(/^(?:hola[ ,]+)?(?:(?:laso|lazo|lasso)[ ,]+)?/, '').replace(/[, ]+por favor[.!]?$/, '').replace(/[.!]$/, '').trim();
  if(/^(?:(?:quiero|necesito)\s+)?(?:crear|crea|creame|cargar|carga|cargame|registrar|registra|registrame|agregar|agrega|agregame)\s+(?:un\s+)?(?:nuevo\s+)?cliente$/.test(alta)||/^(?:cliente nuevo|nuevo cliente|alta de cliente|(?:dar|da|dame) de alta (?:a )?(?:un |una )?cliente)$/.test(alta))return {tipo:'nuevo'};
+ // El nombre aportado al iniciar evita una pregunta; conserva acentos y mayúsculas.
+ const inicio=String(texto||'').trim().match(/^(?:hola[ ,]+)?(?:(?:laso|lazo|lasso)[ ,]+)?(?:(?:quiero|necesito)\s+)?(?:crear|cre[aá]|cre[aá]me|cargar|carg[aá]|carg[aá]me|registrar|registr[aá]|registr[aá]me|agregar|agreg[aá]|agreg[aá]me)\s+(?:un\s+)?(?:nuevo\s+)?cliente(?:\s*:\s*|\s+)(.+?)[.!]?$/iu);
+ if(inicio){
+  const valor=inicio[1].trim();
+  if(valor.length<=100&&/^[\p{L}][\p{L}'’ -]*$/u.test(valor)&&valor.split(/\s+/).length>=2&&valor.split(/\s+/).length<=8&&!/\b(?:y|no|sin|confirmar|confirma|agendar|agendame|crear|crea|cargar|carga|borrar|borra|eliminar|elimina|pagar|paga|pago|cobrar|cobra|enviar|envia|anotar|anota|telefono|direccion|cliente|por favor)\b/.test(norm(valor)))return {tipo:'nuevo',nombreInicial:valor};
+ }
  const code=t.match(/^confirmar alta ([0-9a-f]{8})$/);if(code)return {tipo:'confirmar',codigo:code[1]};
  if(/^confirmar alta$/.test(t))return {tipo:'asentir'};
  if(/^cancelar alta$/.test(t))return {tipo:'cancelar'};
@@ -27,8 +34,9 @@ function direccion(d,v){
  d.ciudad=loc[0]||'Córdoba';d.provincia=loc[1]||'Córdoba';
 }
 export function siguienteDatoAlta(d){
+ if(Array.isArray(d.opciones_telefono)&&d.opciones_telefono.length>1&&!d.telefono)return 'seleccion';
  if(String(d.nombre||'').trim().length<2||String(d.apellido||'').trim().length<2)return 'nombre';
- if(String(d.calle||'').trim().length<2||!/^\d{1,8}$/.test(d.numero||'')||String(d.ciudad||'').trim().length<2||String(d.provincia||'').trim().length<2)return 'direccion';
+ if(!d.domicilio_pendiente&&(String(d.calle||'').trim().length<2||!/^\d{1,8}$/.test(d.numero||'')||String(d.ciudad||'').trim().length<2||String(d.provincia||'').trim().length<2))return 'direccion';
  if(!/^\d{10,15}$/.test(d.telefono||''))return 'telefono';
  return null;
 }
@@ -43,7 +51,7 @@ export function extraerAlta(texto,base={}){
   const k=norm(m[1]),v=m[2].trim().slice(0,180);
   if(k==='nombre'||k==='nombre completo')nombre(d,v);
   else if(k==='direccion')direccion(d,v);
-  else if(k==='telefono')d.telefono=v.replace(/\D/g,'');
+  else if(k==='telefono'){d.telefono=d.domicilio_pendiente?(normalizarTelefono(v)||''):v.replace(/\D/g,'');delete d.opciones_telefono;}
   else d[k]=v;
  }
  const campo=siguienteDatoAlta(d);d.pregunta=campo;d.listo=!campo;return {datos:d,faltan:campo?[campo]:[]};
@@ -64,9 +72,21 @@ export async function respuestaAltaPendiente(c,m,texto,rest){
  if(!texto||texto.length>180||/[;\n:¿?]/.test(texto)||/\b(no|cancelar|cancela|confirmar|crear|agendame|agenda|borrar|pagar|enviar)\b/i.test(norm(texto)))return null;
  const b=await pendiente(c,m);if(!b||await agendaActiva(c,m,rest))return null;
  const campo=siguienteDatoAlta(b.datos);if(!campo||b.datos.pregunta!==campo)return null;
+ if(campo==='seleccion'){
+  const opcion=/^[1-5]$/.test(texto.trim())?Number(texto.trim()):0;
+  if(!opcion||opcion>b.datos.opciones_telefono.length)return {tipo:'seleccion_invalida'};
+  return {tipo:'respuesta',base:b.datos,texto:'telefono: '+b.datos.opciones_telefono[opcion-1]};
+ }
  return {tipo:'respuesta',base:b.datos,texto:campo+': '+texto.trim()};
 }
 export async function gestionarCliente(c,m,p,texto,rest){
+ if(p.tipo==='seleccion_invalida')return 'Elegí el número de una de las opciones del último mensaje.';
+ if(p.tipo==='contacto'){
+  const q=p.contacto;
+  if(!['pedir_nombre','resumen','elegir_telefono'].includes(q?.estado))return q?.estado==='una_tarjeta_por_vez'?'Compartí una sola tarjeta por vez. No guardé ningún cliente.':'Necesito nombre completo y un teléfono inequívoco. Escribí Cargame un cliente nuevo para empezar.';
+  const partes=(q.nombre||'').split(' ');
+  p={tipo:'nuevo',datosContacto:{domicilio_pendiente:true,...(q.nombre?{nombre:partes[0],apellido:partes.slice(1).join(' ')}:{}),...(q.estado==='resumen'?{telefono:q.telefonos[0]}:{}),...(q.estado==='elegir_telefono'?{opciones_telefono:q.telefonos}:{})}};
+ }
  // Defensa adicional para llamadas antiguas: nunca listar directamente con service_role.
  if(p.tipo==='listar')return 'Para consultar clientes, escribí Listado de clientes.';
  const b=p.tipo==='nuevo'?null:await pendiente(c,m);
@@ -83,14 +103,15 @@ export async function gestionarCliente(c,m,p,texto,rest){
  }
  if(p.tipo==='nuevo'&&await agendaActiva(c,m,rest))return 'Hay un turno en preparación. Escribí Cancelar para descartar ese borrador y después Crear cliente.';
  if(p.tipo!=='nuevo'&&!b)return p.tipo==='cancelar'?'No hay un alta pendiente.':null;
- const base=p.tipo==='respuesta'?p.base:b?.datos||{};
- const {datos:d}=extraerAlta(p.tipo==='respuesta'?p.texto:p.tipo==='nuevo'?'':texto,base);
+ const base=p.datosContacto||(p.tipo==='respuesta'?p.base:b?.datos||{});
+ const {datos:d}=extraerAlta(p.tipo==='respuesta'?p.texto:p.tipo==='nuevo'?(p.nombreInicial?'nombre: '+p.nombreInicial:''):texto,base);
  if(p.tipo==='cancelar'){d.cancelado=true;d.listo=false;d.pregunta=null;}
  const codigo=crypto.randomUUID().replace(/-/g,'').slice(0,8);
  await rest(c,'laso_altas_pendientes',{evento_id:m.evento_id,acceso_id:m.acceso_id,perfil_id:m.perfil_id,version_acceso:m.version_acceso,datos:d,codigo},'return=minimal');
  if(d.cancelado)return 'Descarté el alta pendiente. No eliminé ningún cliente ni trabajo.';
+ if(d.pregunta==='seleccion')return '¿Qué teléfono querés guardar para '+d.nombre+' '+d.apellido+'?\n'+d.opciones_telefono.map((n,i)=>(i+1)+'. '+n).join('\n')+'\nRespondé solo con el número de opción. Todavía no guardé el cliente.';
  if(d.pregunta)return preguntas[d.pregunta]+' Todavía no guardé el cliente.';
  const loc=norm(d.ciudad)===norm(d.provincia)?d.ciudad:[d.ciudad,d.provincia].join(', ');
- return 'Cliente pendiente de guardar:\nNombre: '+d.nombre+' '+d.apellido+'\nDirección: '+d.calle+' '+d.numero+', '+loc+'\nTeléfono: '+d.telefono+'\n¿Confirmás que guarde al cliente? Escribí CONFIRMAR ALTA '+codigo+'. No se creará ningún trabajo.';
+ return 'Cliente pendiente de guardar:\nNombre: '+d.nombre+' '+d.apellido+'\nDirección: '+(d.domicilio_pendiente?'pendiente; se completa al agendar':d.calle+' '+d.numero+', '+loc)+'\nTeléfono: '+d.telefono+'\n¿Confirmás que guarde al cliente? Escribí CONFIRMAR ALTA '+codigo+'. No se creará ningún trabajo.';
 }
 

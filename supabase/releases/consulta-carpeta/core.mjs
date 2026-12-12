@@ -1,3 +1,4 @@
+import {contactoDesdeTarjeta} from './contactos-alta.mjs';
 // Núcleo puro, sin credenciales ni efectos laterales.
 import { esSolicitudAgenda } from './secretario-borradores.mjs';
 const REMITENTE=/^[1-9][0-9]{7,14}$/;
@@ -24,6 +25,10 @@ export function extraerMensajes(payload,phoneId){
       const texto=m.text?.body;
       if(typeof texto!=='string'||texto.trim().length===0||texto.length>2000)continue;
       salida.push({evento_id:m.id,numero,recibidoMeta:Number(m.timestamp),tipo:'texto',texto:texto.trim(),media_id:null,estado:'pendiente_revision'});
+    }else if(m.type==='contacts'){
+      if(numero!=='+5493512143961'||['forwarded','frequently_forwarded'].some(k=>m.context?.[k]!==undefined&&m.context[k]!==false))continue;
+      const contacto=contactoDesdeTarjeta(m.contacts);
+      salida.push({evento_id:m.id,numero,recibidoMeta:Number(m.timestamp),tipo:'contacto',texto:null,media_id:null,estado:'pendiente_revision',contacto});
     }else if(m.type==='audio'){
       // Un audio reenviado no constituye una instrucción privada del operador.
       if(['forwarded','frequently_forwarded'].some(k=>m.context?.[k]!==undefined&&m.context[k]!==false))continue;

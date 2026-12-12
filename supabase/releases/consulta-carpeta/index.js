@@ -1,3 +1,4 @@
+import {contactoDesdeTexto} from './contactos-alta.mjs';
 import {pedidoListado,listarClientes} from './clientes-listado.mjs';
 import {pedidoDeudores} from './deudores-tabla.mjs';
 import {leerTablaDeudores} from './deudores-lectura.mjs';
@@ -62,8 +63,8 @@ async function insertar(c,registro){
    acceso_id:registro.acceso_id,
    perfil_id:registro.perfil_id,
    version_acceso:registro.version_acceso,
-   numero:registro.numero,tipo:registro.tipo,
-   texto:registro.texto,media_id:registro.media_id,
+   numero:registro.numero,tipo:registro.tipo==='contacto'?'texto':registro.tipo,
+   texto:registro.tipo==='contacto'?'[tarjeta individual privada]':registro.texto,media_id:registro.media_id,
    estado:registro.estado
  };
  // Ignorar solo repeticiones del evento; otros conflictos deben permitir reintento.
@@ -112,7 +113,8 @@ async function responderPrivado(c,m){
  else if(deudores){body=await leerTablaDeudores(c,m,deudores,rest);}
  else if(consultaPrivada){body=await consultarCarpeta(c,m,consultaPrivada,rest);}
  else {
- let clientePedido=textoConsulta?tipoCliente(textoConsulta):null;
+ const contacto=m.tipo==='contacto'?m.contacto:contactoDesdeTexto(textoConsulta);
+ let clientePedido=contacto?{tipo:'contacto',contacto}:textoConsulta?tipoCliente(textoConsulta):null;
  const pedido=!clientePedido&&textoConsulta?pedidoTurno(textoConsulta):null;
  const tipo=!clientePedido&&!pedido&&textoConsulta?tipoConsulta(textoConsulta):null;
  console.info('LASO_INTENT '+JSON.stringify({tipo:tipo||'no_reconocido',origen:m.tipo}));
