@@ -9,7 +9,6 @@ export function tipoCliente(texto){
  const code=t.match(/^confirmar alta ([0-9a-f]{8})$/);if(code)return {tipo:'confirmar',codigo:code[1]};
  if(/^confirmar alta$/.test(t))return {tipo:'asentir'};
  if(/^cancelar alta$/.test(t))return {tipo:'cancelar'};
- if(/\bclientes\b/.test(t)&&/\b(?:revisar|revisa|consultar|consulta|consultame|mostrame|decime|cuales|que|listar|listame|ver)\b/.test(t)&&!/\b(?:eliminar|borrar|modificar|cancelar)\b/.test(t))return {tipo:'listar'};
  if(/^(?:si|confirmo)$/.test(t))return {tipo:'asentir'};
  if(/^(?:nombre(?: completo)?|apellido|telefono|direccion|calle|numero|ciudad|provincia)\s*[: ]/.test(t))return {tipo:'completar'};
  return null;
@@ -68,7 +67,8 @@ export async function respuestaAltaPendiente(c,m,texto,rest){
  return {tipo:'respuesta',base:b.datos,texto:campo+': '+texto.trim()};
 }
 export async function gestionarCliente(c,m,p,texto,rest){
- if(p.tipo==='listar'){const rows=await get(c,'clientes',{select:'nombre_completo',activo:'eq.true',order:'nombre_completo.asc',limit:'21'});return rows.length?'Clientes activos del CRM:\n'+rows.slice(0,20).map(x=>'• '+String(x.nombre_completo||'Sin nombre').slice(0,100)).join('\n')+(rows.length>20?'\nHay más clientes en el CRM.':''):'No hay clientes activos.';}
+ // Defensa adicional para llamadas antiguas: nunca listar directamente con service_role.
+ if(p.tipo==='listar')return 'Para consultar clientes, escribí Listado de clientes.';
  const b=p.tipo==='nuevo'?null:await pendiente(c,m);
  if(p.tipo==='asentir'&&(!b||!b.datos.listo||await agendaActiva(c,m,rest)))return null;
  if(p.tipo==='confirmar'||p.tipo==='asentir'){

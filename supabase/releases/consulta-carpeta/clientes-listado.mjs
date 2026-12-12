@@ -3,7 +3,7 @@ export function pedidoListado(texto){
  if(typeof texto!=='string'||texto.length>150||/[\u0000-\u001f\u007f]/.test(texto))return null;
  const t=texto.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/^laso[,\s]+/,'');
  if(t==='siguiente')return {siguiente:true};
- const m=t.match(/^(?:listame los clientes|listado de clientes)(?: pagina ([1-9]\d{0,5}))?[.!?]?$/);
+ const m=t.match(/^(?:listame (?:los )?clientes|listado de clientes|(?:consultar|consulta|consultame|mostrame|listar|ver|revisar|revisa) (?:los )?clientes)(?: pagina ([1-9]\d{0,5}))?[.!?]?$/);
  return m?{pagina:Number(m[1]||1)}:null;
 }
 const identidad=m=>JSON.stringify([m.numero,m.acceso_id,m.perfil_id,m.version_acceso]);
