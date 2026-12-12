@@ -155,3 +155,8 @@ Se conserva UUID por documento al volver a una versión anterior y se falla cerr
 ### Carpeta: descartar lecturas de una sesión reemplazada (sin publicar)
 
 Identidad y rol se verifican de nuevo al finalizar la carga. Cambio de cuenta, pérdida de rol o sesión inválida impiden entregar la respuesta anterior a la vista. Dos regresiones fallaban antes del cambio; 92 pruebas pasadas después. No altera permisos/RLS ni producción.
+
+
+## Candidato: lectura privada de clientes — 12/12/2026
+
+Se prepara la opción explícita `clientes.consultar` en el catálogo del panel existente. No concede permisos automáticamente ni activa el listado. La restricción SQL compatible queda como propuesta, con pruebas aisladas de conservación de accesos, permisos desconocidos y rollback. Pendientes antes de publicar: continuidad de «siguiente», integración completa y verificación del panel. Ver `docs/LASO_PERMISO_CLIENTES_20261212.md`.
