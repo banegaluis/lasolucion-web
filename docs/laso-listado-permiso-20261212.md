@@ -13,3 +13,6 @@ Metadatos reales: laso_listar_clientes STABLE, SECURITY INVOKER; anon/authentica
 Reversión técnica: los 16 archivos del commit remoto ef3e636622216447f829823ae61eaf35a195794e en supabase/releases/consulta-carpeta permiten restaurar v61. Advertencia: esa reversión reintroduciría la ruta antigua; preferir corregir hacia adelante o deshabilitar el listado manteniendo su autorización antes que restaurar el defecto. No requiere migración ni restauración de datos.
 
 Limitaciones: voz simulada; sin conversación real de WhatsApp verificada para este cambio. Correcciones naturales de campos del alta pospuestas para atender este defecto de autorización. Pagos siguen sin escritura en Caja desde WhatsApp.
+
+
+Publicación verificada: v62 ACTIVE, SHA256 5fce14b4d4dbdd52cdf0ca39670219dd0a5c913a3ee6efa69ef4317e93f028a5. Los 16 archivos recuperados coinciden con los probados. POST vacío sin firma: 403 «Firma incorrecta». Código remoto b774fa59a34201eaa8b730ed28983b5642ac2df3 verificado por lectura. Reversión v61 disponible según el apartado anterior.
