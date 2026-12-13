@@ -86,7 +86,7 @@ async function responderPrivado(c,m){
  if(!Number.isFinite(age)||age < -60||age >= 86400){console.info('LASO_REPLY outside_window');return;}
  const acceso=await autorizar(c,personal,'agenda.registrar');
  if(!acceso||acceso.acceso_id!==m.acceso_id||acceso.perfil_id!==m.perfil_id||acceso.version!==m.version_acceso)return;
- const saludo=m.tipo==='texto'&&normalizarInicioAgenda(m.texto||'')!=='Agendame'&&/^(?:hola|buen(?:os días| día|as tardes|as noches))\b/i.test(m.texto||'');
+ const saludo=m.tipo==='texto'&&/^(?:hola|buenos días|buen día|buenas tardes|buenas noches)(?:[, ]+(?:laso|lazo|lasso))?[.!?]*$/i.test((m.texto||'').trim());
  let body=m.tipo==='audio'?'Recibí tu audio. Todavía no puedo transcribirlo; escribime la instrucción en texto.':saludo?'¡Hola! Soy Laso, tu secretario de La Solución. Ya puedo recibir y responder mensajes. Puedo consultar tu agenda y preparar turnos para clientes registrados, con confirmación escrita antes de guardar. Escribí Agendame y te voy pidiendo los datos que faltan.':'Recibí tu mensaje y lo guardé para revisión. Todavía no he creado un turno ni ejecutado ninguna acción.';
  let textoConsulta=m.tipo==='texto'?m.texto:null;
  let transcripcion=null;
