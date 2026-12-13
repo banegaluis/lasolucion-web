@@ -102,3 +102,14 @@ laso_confirmar_cliente toma FOR SHARE de la fila de acceso y del perfil después
 No es todavía una certificación de RLS completa ni de concurrencia real: la autorización del fixture unitario es simulada. Falta ejecutar el arnés multiconexión en entorno autorizado, comprobar el orden de bloqueos entre flujos y completar prevención compartida de duplicados CRM/Laso. En una publicación futura deben probarse también los permisos del receptor completo y la migración coordinada.
 
 Producción v63 ACTIVE consultada, sin cambios. Esta candidata sigue sin desplegar.
+
+## Recorrido de domicilio/turno bajo service_role — 13/12/2026
+
+La prueba domicilio-sesion ahora ejecuta preparación y confirmación con SET ROLE service_role, SELECT e INSERT por columnas en clientes/direcciones/órdenes, y UPDATE(updated_at) para bloquear clientes/accesos. No usa UPDATE general de clientes ni permite modificar permisos. Al revocar INSERT(titulo) de órdenes en el fixture, se recibe 42501: cero direcciones y órdenes, propuesta sin consumir y sesión conservada. Al restituir ese único permiso local, confirma y el reintento devuelve la misma orden. No se cambió ningún permiso real.
+
+Validación conjunta: 127 pruebas pasadas, cero fallos/omitidas. Comando:
+```sh
+LASO_CONTACTO_CANDIDATO=1 LASO_TEST_RELEASE=consulta-carpeta node --test tests/sql-aislado/contacto-sin-domicilio.test.mjs tests/sql-aislado/cliente-exacto.test.mjs tests/sql-aislado/domicilio-sesion.test.mjs tests/sql-aislado/turno-domicilio-atomico.test.mjs tests/sql-aislado/agenda-dialogo.test.mjs tests/contactos-alta-simple.test.mjs tests/clientes-listado-webhook.test.mjs tests/clientes-listado-sin-ruta-antigua.test.mjs tests/deudores-webhook.test.mjs tests/clientes-alta-natural.test.mjs tests/clientes-sin-domicilio-ui.test.cjs tests/alta-cliente-recuperable.test.cjs
+```
+
+Límites: no replica todos los triggers/RLS de producción; usa el esquema aislado y un subconjunto relevante de sus permisos. No demuestra multiconexión, Safari/iPhone ni entrega real por WhatsApp. Falta resolver duplicados simultáneos CRM/Laso, ejecutar concurrencia real y revisar migración coordinada/lectura mínima del teléfono alternativo. Continúa NO desplegada. v63 ACTIVE verificada en Supabase; rama GitHub de partida 0a9e37e059c12d42a34fa27cd7c7b35abede57c4.

@@ -81,5 +81,29 @@ test('propuesta de domicilio vinculada a revisión de agenda existente',async t=
   await reset();sesion.campos.fin='09:00';await assert.rejects(preparar(0,'e',sesion,{...propuesta,fin:'09:00'}));
   assert.equal((await db.query('select count(*)::int n from laso_agenda_privada.sesiones')).rows[0].n,0);assert.equal((await db.query('select count(*)::int n from laso_agenda_privada.eventos')).rows[0].n,0);assert.deepEqual(await contar(),{direcciones:0,ordenes:0});
  });
+ await t.test('preparar y confirmar como servicio con columnas limitadas; rollback si pierde INSERT',async()=>{
+  await db.exec(`revoke select on clientes,direcciones_clientes,ordenes from service_role;
+   grant select(id,nombre_completo,activo) on clientes to service_role;
+   grant select(id,cliente_id,activo,alias,direccion_completa) on direcciones_clientes to service_role;
+   grant select(id,numero_orden,titulo,estado,fecha_programada,hora_inicio,hora_fin) on ordenes to service_role;
+   grant insert(cliente_id,alias,calle,numero,ciudad,provincia,es_principal) on direcciones_clientes to service_role;
+   grant insert(cliente_id,direccion_cliente_id,titulo,fecha_programada,hora_inicio,hora_fin,estado,created_by,direccion_snapshot) on ordenes to service_role;`);
+  for(const permitir of [false,true]){
+   await reset();await db.exec('set role service_role');
+   try{assert.equal((await preparar()).estado,'guardada');}finally{await db.exec('reset role');}
+   await evento('confirmacion','CONFIRMAR abcdef12');
+   await db.exec((permitir?'grant':'revoke')+' insert(titulo) on ordenes '+(permitir?'to':'from')+' service_role');
+   await db.exec('set role service_role');
+   try{
+    if(!permitir)await assert.rejects(confirmar(),e=>e.code==='42501'&&/ordenes/.test(e.message));
+    else {const r=await confirmar();assert.equal(r.estado,'registrado');assert.deepEqual(await confirmar(),r);}
+   }finally{await db.exec('reset role');}
+   assert.deepEqual(await contar(),{direcciones:permitir?1:0,ordenes:permitir?1:0});
+   if(!permitir){
+    assert.equal((await db.query('select orden_id from laso_contactos_privado.turnos_domicilio')).rows[0].orden_id,null);
+    assert.notEqual((await db.query('select sesion from laso_agenda_privada.sesiones')).rows[0].sesion,null);
+   }
+  }
+ });
  }finally{await db.close();}
 });
