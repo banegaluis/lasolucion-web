@@ -11,3 +11,7 @@ Alcance: un cambio en index.js; los otros 15 archivos coinciden con producción.
 Reversión: volver a desplegar los 16 archivos de v62, snapshot GitHub b774fa59a34201eaa8b730ed28983b5642ac2df3, sin migraciones. Verificar estado ACTIVE, contenido y rechazo 403 de POST sin firma.
 
 Límites: la prueba aislada no acredita uso real de WhatsApp, transcripción real ni Safari/iPhone. Comprobar versión y contenido tras despliegue antes de anunciar activación.
+
+## Verificación posterior
+
+Supabase devolvió v63 ACTIVE. Se recuperaron los 16 archivos y coinciden exactamente con la versión probada. SHA256: ea3fe0dd7839266482745beadc2316d1d253753aaa093462153c165924c65200. Un POST vacío sin firma devolvió HTTP 403 «Firma incorrecta». No se enviaron mensajes de prueba. Commit de código: fe252429b3e30ebe0dadc36cb25bbd1afc59f068.
