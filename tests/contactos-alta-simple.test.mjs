@@ -29,3 +29,10 @@ test('múltiples números requieren selección y equivalentes se deduplican',()=
 test('entradas defectuosas no generan borrador listo',()=>{
  for(const c of [null,{}, {name:{formatted_name:'Rita'},phones:[{phone:'3510000123'}]}, {name:{formatted_name:'Rita Prueba'},phones:[{phone:'123'}]}])assert.throws(()=>borradorContacto(contactoDesdeTarjeta([c])));
 });
+
+test('un signo internacional no permite interpretar un número extranjero como nacional',()=>{
+ for(const n of ['+3510000123','+03510000123','+5491234567']){
+  assert.equal(normalizarTelefono(n),null);
+  assert.equal(contactoDesdeTarjeta([{name:{formatted_name:'Rita Prueba'},phones:[{phone:n}]}]).estado,'aclarar_telefono');
+ }
+});

@@ -6,6 +6,7 @@ DECLARE n text;
 BEGIN
  IF length(p_valor)>40 OR btrim(p_valor) !~ '^\+?[0-9 ()-]+$' THEN RETURN NULL; END IF;
  n:=regexp_replace(p_valor,'[^0-9]','','g');
+ IF left(btrim(p_valor),1)='+' AND n !~ '^54([1-9][0-9]{9}|9[1-9][0-9]{9})$' THEN RETURN NULL; END IF;
  IF length(n)=13 AND left(n,3)='549' THEN n:=substr(n,4);
  ELSIF length(n)=12 AND left(n,2)='54' THEN n:=substr(n,3);
  ELSIF length(n)=11 AND left(n,1)='0' THEN n:=substr(n,2);
@@ -27,7 +28,7 @@ begin
  select * into a from public.bot_autorizar(p_numero,'agenda.registrar',p_version);
  if a.acceso_id is null then return jsonb_build_object('estado','denegado'); end if;
  select recibido_en,texto into e from public.bot_borradores where evento_id=p_evento and acceso_id=a.acceso_id and perfil_id=a.perfil_id and version_acceso=a.version and numero=p_numero and tipo='texto';
- if not found or lower(btrim(e.texto)) !~ '^confirmar alta [0-9a-f]{8}$' then return jsonb_build_object('estado','confirmacion_invalida'); end if;
+ if not found or e.recibido_en is null or not isfinite(e.recibido_en) or e.recibido_en>clock_timestamp()+interval '60 seconds' or e.recibido_en<clock_timestamp()-interval '30 minutes' or lower(btrim(e.texto)) !~ '^confirmar alta [0-9a-f]{8}$' then return jsonb_build_object('estado','confirmacion_invalida'); end if;
  perform pg_advisory_xact_lock(hashtext('laso_turno'),0);
  select * into b from public.laso_altas_pendientes where acceso_id=a.acceso_id and perfil_id=a.perfil_id and version_acceso=a.version order by creado desc,id desc limit 1 for update;
  if not found or b.datos->>'solo_cliente' is distinct from 'true' or b.creado>e.recibido_en or b.creado<now()-interval '30 minutes' then return jsonb_build_object('estado','vencido'); end if;

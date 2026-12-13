@@ -6,6 +6,7 @@ function nombreValido(s){
 export function normalizarTelefono(valor){
  if(typeof valor!=='string'||valor.length>40||!/^\+?[\d ()-]+$/.test(valor.trim()))return null;
  let n=valor.replace(/\D/g,'');
+ if(valor.trim().startsWith('+')&&!/^54(?:[1-9]\d{9}|9[1-9]\d{9})$/.test(n))return null;
  // No inferir código de área ni eliminar un 15 cuya ubicación sea ambigua.
  if(n.length===13&&n.startsWith('549'))n=n.slice(3);
  else if(n.length===12&&n.startsWith('54'))n=n.slice(2);

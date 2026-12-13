@@ -29,6 +29,12 @@ test('confirmación de contacto sin domicilio en PostgreSQL aislado',async t=>{
   await preparar();assert.deepEqual(await contar(),{clientes:0,direcciones:0,ordenes:0});
   const r=await confirmar();assert.equal(r.estado,'registrado');assert.deepEqual(await confirmar(),r);assert.deepEqual(await contar(),{clientes:1,direcciones:0,ordenes:0});
  });
+ await t.test('confirmación futura, vencida, nula o infinita no guarda clientes',async()=>{
+  for(const fecha of ["clock_timestamp()+interval '2 minutes'","clock_timestamp()-interval '31 minutes'","NULL","'infinity'::timestamptz","'-infinity'::timestamptz"]){
+   await preparar();await db.exec('update bot_borradores set recibido_en='+fecha);
+   assert.equal((await confirmar()).estado,'confirmacion_invalida');assert.equal((await contar()).clientes,0);
+  }
+ });
  await t.test('código anterior, audio, cancelación y permiso revocado no guardan',async()=>{
   for(const cambio of ["update bot_borradores set texto='CONFIRMAR ALTA 00000000'","update bot_borradores set tipo='audio'","update laso_altas_pendientes set datos=datos||'{\"cancelado\":true}'","update acceso set activo=false"]){
    await preparar();await db.exec(cambio);assert.notEqual((await confirmar()).estado,'registrado');assert.equal((await contar()).clientes,0);
@@ -47,7 +53,7 @@ test('confirmación de contacto sin domicilio en PostgreSQL aislado',async t=>{
   }
  });
  await t.test('SQL y receptor coinciden al normalizar teléfonos sin inferencias',async()=>{
-  const casos=['3510000123','03510000123','54 351 000 0123','+54 9 351 000 0123','+1 3510000123','3510000123 ext 4','3510000123/3510000124','15 000 0123','',null,'0'.repeat(41)];
+  const casos=['+3510000123','+03510000123','+5491234567','3510000123','03510000123','54 351 000 0123','+54 9 351 000 0123','+1 3510000123','3510000123 ext 4','3510000123/3510000124','15 000 0123','',null,'0'.repeat(41)];
   for(let i=0;i<30;i++){const n=String(3510000100+i);casos.push(n,'0'+n,'54'+n,'549'+n,'1'+n);}
   for(const valor of casos){const r=(await db.query('select laso_telefono_contacto($1) n',[valor])).rows[0].n;assert.equal(r,normalizarTelefono(valor),String(valor));}
  });
