@@ -50,7 +50,7 @@
     }
 
     function fecha(v) { const d = new Date(v); return v && !Number.isNaN(d.getTime()) ? d.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" }) : ""; }
-    function direccionPrincipal(c) { return window.ClientesSupabaseService?.obtenerDireccionPrincipalCliente?.(c) || (c.direcciones_clientes || []).find(d => d.activo && d.es_principal) || (c.direcciones_clientes || []).find(d => d.activo) || (c.direcciones_clientes || [])[0] || null; }
+    function direccionPrincipal(c) { if (!c) return null; return window.ClientesSupabaseService?.obtenerDireccionPrincipalCliente?.(c) || (c.direcciones_clientes || []).find(d => d.activo && d.es_principal) || (c.direcciones_clientes || []).find(d => d.activo) || (c.direcciones_clientes || [])[0] || null; }
 
     async function cargarClientes() {
         if (!await verificarSesion()) return;
@@ -137,12 +137,16 @@
     function valor(id) { return String($(id)?.value || "").trim(); }
     function enfocar(id) { const n = $(id); if (n) { n.focus(); n.scrollIntoView({ block: "center", behavior: "smooth" }); } }
     function emailValido(email) { return !email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email); }
+    function tieneDatosDireccionInicial() {
+        return ["Alias", "Calle", "Numero", "Piso", "Departamento", "Barrio", "CodigoPostal"].some(campo => valor(`clienteDireccion${campo}`))
+            || ["Ciudad", "Provincia"].some(campo => valor(`clienteDireccion${campo}`) && valor(`clienteDireccion${campo}`) !== "Córdoba");
+    }
     function validarClienteAntesDeGuardar(esEdicion) {
         const reglas = [
             ["clienteNombre", "Ingresá el nombre o razón social."],
             ["clienteTelefono", "Ingresá el teléfono principal."]
         ];
-        if (!esEdicion) reglas.push(
+        if (!esEdicion || estado.direccionPrincipalIdEditando || tieneDatosDireccionInicial()) reglas.push(
             ["clienteDireccionCalle", "Ingresá la calle."],
             ["clienteDireccionNumero", "Ingresá el número."]
         );
@@ -177,7 +181,7 @@
             let r;
             if (id) {
                 r = await window.ClientesSupabaseService.actualizarCliente(id, datosCliente(), { omitirDuplicados: forzar });
-                if (r.ok) {
+                if (r.ok && (estado.direccionPrincipalIdEditando || tieneDatosDireccionInicial())) {
                     const direccionId = estado.direccionPrincipalIdEditando || $("clienteForm").dataset.direccionPrincipalId;
                     const direccion = direccionId
                         ? await window.ClientesSupabaseService.actualizarDireccion(direccionId, id, dir, true)
