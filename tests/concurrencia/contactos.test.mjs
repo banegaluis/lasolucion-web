@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,dirname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {execFileSync} from 'node:child_process';
+import pg from 'pg';
+
+// Cluster efímero propio, socket privado; no acepta DATABASE_URL ni accede a Supabase.
+test('concurrencia de contactos CRM y Laso en PostgreSQL local',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'laso-pg-'));
+ const pkg=dirname(dirname(fileURLToPath(import.meta.resolve('@embedded-postgres/linux-x64'))));
+ const native=join(pkg,'native');
+ const env={...process.env,LD_LIBRARY_PATH:join(native,'lib')};
+ const data=join(root,'data');
+ const ctl=(...args)=>execFileSync(join(native,'bin/pg_ctl'),['-D',data,...args],{env,stdio:'pipe'});
+ const clients=[];let started=false;
+ try{
+  execFileSync(process.execPath,['scripts/hydrate-symlinks.js'],{cwd:pkg,stdio:'pipe'});
+  execFileSync(join(native,'bin/initdb'),['-D',data,'-U','laso_local','-A','trust','--no-locale','--encoding=UTF8'],{env,stdio:'pipe'});
+  ctl('-l',join(root,'servidor.log'),'-o',`-k ${root} -c listen_addresses='' -c unix_socket_permissions=0700`,'-w','start');started=true;
+  async function connect(name){const c=new pg.Client({host:root,user:'laso_local',database:'postgres',application_name:name,statement_timeout:10000});await c.connect();clients.push(c);return c;}
+  const admin=await connect('control'),a=await connect('confirmacion-a'),b=await connect('confirmacion-b');
+  await admin.query(await readFile(new URL('./contactos-esquema.sql',import.meta.url),'utf8'));
+  await admin.query(await readFile(new URL('../../experimental/contactos/confirmar-cliente-sin-domicilio.sql',import.meta.url),'utf8'));
+  const acceso='00000000-0000-0000-0000-000000000001',perfil='00000000-0000-0000-0000-000000000002';
+  async function preparar(){
+   await admin.query('truncate direcciones_clientes,clientes,ordenes,bot_borradores,laso_altas_pendientes;update acceso set activo=true');
+   const datos={solo_cliente:true,domicilio_pendiente:true,listo:true,nombre:'Rita',apellido:'Prueba',telefono:'3510000123'};
+   await admin.query("insert into laso_altas_pendientes(codigo,acceso_id,perfil_id,version_acceso,creado,datos) values('abcdef12',$1,$2,1,now()-interval '1 minute',$3)",[acceso,perfil,datos]);
+   await admin.query("insert into bot_borradores(evento_id,acceso_id,perfil_id,version_acceso,numero,tipo,texto) values('e',$1,$2,1,'+5493512143961','texto','CONFIRMAR ALTA abcdef12')",[acceso,perfil]);
+  }
+  const confirmar=async(c)=>(await c.query("select laso_confirmar_cliente('+5493512143961',1,'e') r")).rows[0].r;
+  const contar=async()=>Number((await admin.query('select count(*) n from clientes')).rows[0].n);
+  async function esperarBloqueo(nombre){
+   const deadline=Date.now()+5000;
+   while(Date.now()<deadline){
+    if((await admin.query("select 1 from pg_stat_activity where application_name=$1 and wait_event_type='Lock'",[nombre])).rowCount)return;
+    await new Promise(r=>setTimeout(r,10));
+   }
+   throw Error('No se observó el bloqueo esperado');
+  }
+  await t.test('dos confirmaciones del mismo evento crean un cliente',async()=>{
+   await preparar();await a.query('begin');const primero=await confirmar(a);
+   const pendiente=confirmar(b);await esperarBloqueo('confirmacion-b');await a.query('commit');
+   assert.equal(primero.estado,'registrado');assert.deepEqual(await pendiente,primero);assert.equal(await contar(),1);
+  });
+  await t.test('insert del CRM sin commit y confirmación Laso no duplican teléfono',async()=>{
+   await preparar();await a.query('begin');
+   await a.query("insert into clientes(nombre,apellido,telefono_principal) values('Persona','CRM','+54 9 3510000123')");
+   // Capturar resolución/error antes de liberar CRM: con restricción única debe esperar.
+   const pendiente=confirmar(b).then(value=>({value}),error=>({error}));
+   try{await esperarBloqueo('confirmacion-b');}finally{await a.query('commit');}
+   const resultado=await pendiente;
+   assert.ok(resultado.error?.code==='23505'||resultado.value?.estado==='cliente_existente');
+   assert.equal(await contar(),1);
+  });
+  await t.test('revocar acceso durante espera impide el alta',async()=>{
+   await preparar();await a.query("begin;select pg_advisory_xact_lock(hashtext('laso_turno'),0)");
+   const pendiente=confirmar(b);await esperarBloqueo('confirmacion-b');await admin.query('update acceso set activo=false');await a.query('commit');
+   assert.equal((await pendiente).estado,'denegado');assert.equal(await contar(),0);
+  });
+ }catch(e){
+  console.error(await readFile(join(root,'servidor.log'),'utf8').catch(()=>''));throw e;
+ }finally{
+  for(const c of clients){try{await c.query('rollback');}catch{}try{await c.end();}catch{}}
+  if(started)ctl('-m','immediate','-w','stop');
+  await rm(root,{recursive:true,force:true});
+ }
+});

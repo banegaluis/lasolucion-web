@@ -7,15 +7,7 @@ test('confirmación de contacto sin domicilio en PostgreSQL aislado',async t=>{
  const db=new PGlite();
  const a='00000000-0000-0000-0000-000000000001',p='00000000-0000-0000-0000-000000000002';
  try{
- await db.exec(`create role anon;create role authenticated;create role service_role;
- create table acceso(activo boolean);insert into acceso values(true);
- create function bot_autorizar(text,text,integer) returns table(acceso_id uuid,perfil_id uuid,version int) language sql as $$select '${a}'::uuid,'${p}'::uuid,1 where $1='+5493512143961' and $2='agenda.registrar' and $3=1 and (select activo from public.acceso)$$;
- create table clientes(id uuid default gen_random_uuid() primary key,nombre text,apellido text,telefono_principal text,telefono_alternativo text,created_by uuid,activo boolean default true,nombre_completo text generated always as(nombre||' '||apellido) stored);
- create table direcciones_clientes(cliente_id uuid references clientes,alias text,calle text check(calle<>'FORZAR_FALLO'),numero text,ciudad text,provincia text,es_principal boolean);
- create table ordenes(id uuid);
- create table bot_borradores(evento_id text,acceso_id uuid,perfil_id uuid,version_acceso int,numero text,tipo text,texto text,recibido_en timestamptz default now());
- create table laso_altas_pendientes(id uuid default gen_random_uuid() primary key,codigo text,acceso_id uuid,perfil_id uuid,version_acceso int,creado timestamptz default now(),datos jsonb,cliente_id uuid,orden_id uuid);
- `);
+ await db.exec(await readFile(new URL('../concurrencia/contactos-esquema.sql',import.meta.url),'utf8'));
  await db.exec(await readFile(new URL('../../experimental/contactos/confirmar-cliente-sin-domicilio.sql',import.meta.url),'utf8'));
  const datos=borradorContacto(contactoDesdeTexto('Laso, cargame a Rita Prueba, teléfono 351 000 0123'));
  async function preparar(d=datos){
