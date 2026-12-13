@@ -92,3 +92,13 @@ La conclusión anterior sobre imposibilidad de FOR SHARE por falta de UPDATE de 
 La consulta de privilegios por columna también mostró que service_role no tiene SELECT de clientes.telefono_alternativo. La candidata de deduplicación consulta esa columna, por lo que necesita resolver ese acceso mínimo o una consulta autorizada equivalente antes de activarse. No se concede automáticamente ni se omite el chequeo de duplicados alternativos.
 
 Próximo paso: usar el bloqueo permitido por updated_at para proteger la autorización sin ampliar privilegios, ensayando orden de bloqueos y revocación. Sigue pendiente concurrencia real CRM/bot. v63 ACTIVE comprobada; sin despliegue.
+
+## Bloqueo de autorización incorporado en candidata — 13/12/2026
+
+laso_confirmar_cliente toma FOR SHARE de la fila de acceso y del perfil después del bloqueo global y antes de la segunda autorización. Mantiene comparación de acceso, perfil y versión. Aprovecha UPDATE(updated_at) existente para el acceso, sin otorgar UPDATE general ni usar SECURITY DEFINER. La comprobación de permisos ya no se limita al propietario del fixture.
+
+35 pruebas aisladas pasadas: contacto-sin-domicilio, cliente-exacto y contactos-alta-simple. Una prueba SET ROLE service_role replica los permisos por columna relevantes: sin SELECT(telefono_alternativo) el alta falla sin crear cliente; al agregar exclusivamente esa lectura EN EL FIXTURE, confirma y repite con el mismo ID, cero direcciones y cero órdenes. Modificar el número autorizado devuelve 42501. Esto demuestra el permiso mínimo pendiente; no se otorgó en producción.
+
+No es todavía una certificación de RLS completa ni de concurrencia real: la autorización del fixture unitario es simulada. Falta ejecutar el arnés multiconexión en entorno autorizado, comprobar el orden de bloqueos entre flujos y completar prevención compartida de duplicados CRM/Laso. En una publicación futura deben probarse también los permisos del receptor completo y la migración coordinada.
+
+Producción v63 ACTIVE consultada, sin cambios. Esta candidata sigue sin desplegar.

@@ -21,6 +21,25 @@ test('confirmación de contacto sin domicilio en PostgreSQL aislado',async t=>{
   await preparar();assert.deepEqual(await contar(),{clientes:0,direcciones:0,ordenes:0});
   const r=await confirmar();assert.equal(r.estado,'registrado');assert.deepEqual(await confirmar(),r);assert.deepEqual(await contar(),{clientes:1,direcciones:0,ordenes:0});
  });
+ await t.test('service_role usa bloqueo por columna y exige lectura explícita del teléfono alternativo',async()=>{
+  await preparar();
+  await db.exec(`grant select on acceso,bot_accesos,perfiles,bot_borradores,laso_altas_pendientes to service_role;
+   grant update(updated_at) on bot_accesos to service_role;grant update on perfiles to service_role;
+   grant update(cliente_id) on laso_altas_pendientes to service_role;
+   grant select(id,nombre_completo,telefono_principal,activo) on clientes to service_role;
+   grant insert(nombre,apellido,telefono_principal,created_by) on clientes to service_role;`);
+  await db.exec('set role service_role');
+  try{await assert.rejects(confirmar(),e=>e.code==='42501'&&/clientes/.test(e.message));}
+  finally{await db.exec('reset role');}
+  assert.equal((await contar()).clientes,0);
+  // Solo en fixture aislado: demostrar el permiso mínimo pendiente, sin modificar producción.
+  await db.exec('grant select(telefono_alternativo) on clientes to service_role;set role service_role');
+  try{
+   const r=await confirmar();assert.equal(r.estado,'registrado');assert.deepEqual(await confirmar(),r);
+   await assert.rejects(db.exec("update bot_accesos set numero='no autorizado'"),e=>e.code==='42501');
+  }finally{await db.exec('reset role');}
+  assert.deepEqual(await contar(),{clientes:1,direcciones:0,ordenes:0});
+ });
  await t.test('autorización cambiada entre primera y segunda evaluación no escribe',async()=>{
   await preparar();await db.exec('begin');
   try{

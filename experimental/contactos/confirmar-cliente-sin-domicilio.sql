@@ -30,7 +30,10 @@ begin
  select recibido_en,texto into e from public.bot_borradores where evento_id=p_evento and acceso_id=a.acceso_id and perfil_id=a.perfil_id and version_acceso=a.version and numero=p_numero and tipo='texto';
  if not found or e.recibido_en is null or not isfinite(e.recibido_en) or e.recibido_en>clock_timestamp()+interval '60 seconds' or e.recibido_en<clock_timestamp()-interval '30 minutes' or lower(btrim(e.texto)) !~ '^confirmar alta [0-9a-f]{8}$' then return jsonb_build_object('estado','confirmacion_invalida'); end if;
  perform pg_advisory_xact_lock(hashtext('laso_turno'),0);
- -- Revalidar después de esperar; no amplía permisos ni garantiza bloqueo de la revocación.
+ -- Bloquear acceso y perfil con los privilegios existentes; revalidar tras la espera.
+ perform 1 from public.bot_accesos ba join public.perfiles p on p.id=ba.perfil_id
+ where ba.id=a.acceso_id and p.id=a.perfil_id and ba.numero=p_numero for share of ba,p;
+ if not found then return jsonb_build_object('estado','denegado'); end if;
  select * into vigente from public.bot_autorizar(p_numero,'agenda.registrar',p_version);
  if vigente.acceso_id is distinct from a.acceso_id or vigente.perfil_id is distinct from a.perfil_id or vigente.version is distinct from a.version then return jsonb_build_object('estado','denegado'); end if;
  select * into b from public.laso_altas_pendientes where acceso_id=a.acceso_id and perfil_id=a.perfil_id and version_acceso=a.version order by creado desc,id desc limit 1 for update;
