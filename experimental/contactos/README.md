@@ -36,3 +36,15 @@ La selección usa el borrador pendiente filtrado por acceso, perfil y versión. 
 Para repetir solo el recorrido integrado y parser: `LASO_CONTACTO_CANDIDATO=1 LASO_TEST_RELEASE=consulta-carpeta node --test tests/sql-aislado/cliente-exacto.test.mjs tests/contactos-alta-simple.test.mjs` (19 pruebas). La variable selecciona la RPC candidata únicamente dentro de PGlite. Nunca la ejecuta contra Supabase.
 
 Se quitó de la regresión de carpeta una dependencia de un directorio externo al repositorio: compara contra crm/js/services/carpetaClienteService.js, copia exacta verificada de main (blob c96a0671d9ff0680f4ce5811800ab59d5108eca7). La prueba de audios reenviados apunta ahora al core candidato actual.
+
+## Dirección pendiente al agendar — transacción candidata
+
+Se decidió incluir la nueva dirección en el mismo resumen y confirmación escrita del turno, evitando una confirmación extra de domicilio. `domicilio-turno.mjs` acepta calle/número, ciudad y provincia explícitas; no infiere localidad ni usa la dirección de la tarjeta. Las entradas incompletas necesitan aclaración.
+
+`turno-domicilio-atomico.sql` define una propuesta privada y una RPC invoker de confirmación: número autorizado, permiso de agenda, autorización reevaluada después del bloqueo, evento escrito exacto, vigencia, identidad por UUID y nombre vigente, cliente activo, ausencia de otro domicilio activo, horario futuro y solapamientos. Inserta dirección y orden en una única transacción y conserva IDs para reintentos idempotentes. No hay escrituras de negocio al preparar. Los roles anon/authenticated no acceden a propuestas ni ejecutan la RPC. Ninguna de estas definiciones se aplicó en producción.
+
+10 pruebas nuevas pasadas en PGlite: parser explícito, confirmación/idempotencia, fallo de orden con rollback de domicilio, solapamiento sin dirección, audio/código/revocación/cancelación/cambio de identidad, domicilio agregado por otra ruta, localidad faltante, rollback explícito y acceso por rol. Ejecutar `node --test tests/sql-aislado/turno-domicilio-atomico.test.mjs`.
+
+Pendiente antes de activar: conectar propuesta/revisión/invalidez de código al diálogo existente y repetir el recorrido HTTP completo de alta sin domicilio → turno con domicilio nuevo. La tabla privada candidata aún no participa en el control de revisiones de agenda; por eso no se debe publicar esta RPC suelta. El bloqueo asesor coordina solo participantes de Laso, no todas las escrituras del CRM. Falta resolver y probar concurrencia entre ambos; las pruebas seriales de PGlite no la demuestran. Tampoco se simuló una prueba real de WhatsApp. Producción permanece v62.
+
+Rollback de esta propuesta, una vez integrada y evaluada para migración: volver al receptor previo, dejar de emitir propuestas nuevas y conservar propuestas/IDs consumidos hasta vencer reintentos; no borrar direcciones u órdenes reales. La eliminación de la función/tabla privada solo puede evaluarse tras verificar que no existan propuestas pendientes ni referencias necesarias. Actualmente no hay migración que revertir en producción.
