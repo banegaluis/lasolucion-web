@@ -21,3 +21,11 @@ Resultado: seis casos y su prueba contenedora, 7 aprobadas, 0 fallidas. Casos: c
 Reversión: telefonos-unicos-reversion.sql elimina trigger, función y registro privado en una transacción con bloqueo de clientes, sin CASCADE ni eliminación de clientes. Si aparecen dependencias nuevas, debe abortar y revisarse. La reinstalación vuelve a comprobar conflictos; después de revertir podrían haberse creado duplicados legítimos. No ejecutar ninguno de estos archivos en producción automáticamente.
 
 La regresión previa del candidato fue de 127 pruebas aprobadas; no se volvió a ejecutar en esta revisión porque el cambio está aislado y no modifica código del receptor ni CRM. No hay prueba nueva de WhatsApp real ni Safari/iPhone, ni mensajes enviados, ni cambios en Caja, Meta o credenciales.
+
+## Integración del rechazo en la confirmación
+
+La candidata laso_confirmar_cliente ahora captura exclusivamente el SQLSTATE 23505 con restricción laso_contacto_telefono_unico y esquema laso_contactos_unicos en el INSERT del cliente. Devuelve cliente_existente sin revelar identidad, sin consumir la confirmación y sin crear dirección ni orden. Otros errores únicos se propagan; incluso una restricción del mismo nombre en otro esquema conserva su error. El trigger experimental proporciona ambos identificadores.
+
+Se agregó contacto-conflicto-insert.test.mjs con una política RLS sintética que oculta el cliente previo a la consulta inicial y permite alcanzar el conflicto real del INSERT. No simula dos transacciones concurrentes ni representa la política RLS de producción. Comprueba rechazo repetido sin consumo, propagación de errores ajenos, separación por esquema y alta idempotente cuando no hay conflicto.
+
+Regresión ejecutada tras este ajuste el 13/12/2026: 139 aprobadas, 0 fallidas, 0 omitidas, incluyendo receptor de listados, alta natural, UI de clientes con servicios simulados, confirmación SQL, agenda y domicilio atómico. Sustituye la evidencia anterior de 127 para esta candidata. No se desplegó; producción continúa v63 ACTIVE, verificada nuevamente por metadatos. Permanecen las condiciones de activación y límites descritos arriba.

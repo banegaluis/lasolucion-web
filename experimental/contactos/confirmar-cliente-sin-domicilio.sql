@@ -22,7 +22,7 @@ CREATE OR REPLACE FUNCTION public.laso_confirmar_cliente(p_numero text, p_versio
  LANGUAGE plpgsql
  SET search_path TO ''
 AS $function$
-declare b public.laso_altas_pendientes%rowtype; a record; vigente record; d jsonb; cid uuid; telefono text; e record; sin_domicilio boolean;
+declare b public.laso_altas_pendientes%rowtype; a record; vigente record; d jsonb; cid uuid; telefono text; e record; sin_domicilio boolean; conflicto text; esquema_conflicto text;
 begin
  if p_numero is distinct from '+5493512143961' then return jsonb_build_object('estado','denegado'); end if;
  select * into a from public.bot_autorizar(p_numero,'agenda.registrar',p_version);
@@ -48,7 +48,16 @@ begin
  telefono:=public.laso_telefono_contacto(d->>'telefono');
  if telefono is null then return jsonb_build_object('estado','incompleto'); end if;
  if exists(select 1 from public.clientes c where public.laso_telefono_contacto(c.telefono_principal)=telefono or public.laso_telefono_contacto(c.telefono_alternativo)=telefono or lower(trim(c.nombre_completo))=lower(trim((d->>'nombre')||' '||(d->>'apellido')))) then return jsonb_build_object('estado','cliente_existente'); end if;
- insert into public.clientes(nombre,apellido,telefono_principal,created_by) values(d->>'nombre',d->>'apellido',telefono,a.perfil_id) returning id into cid;
+ begin
+  insert into public.clientes(nombre,apellido,telefono_principal,created_by) values(d->>'nombre',d->>'apellido',telefono,a.perfil_id) returning id into cid;
+ exception when unique_violation then
+  get stacked diagnostics conflicto=CONSTRAINT_NAME, esquema_conflicto=SCHEMA_NAME;
+  -- Solo el conflicto conocido; otros errores deben conservar su diagnóstico.
+  if conflicto='laso_contacto_telefono_unico' and esquema_conflicto='laso_contactos_unicos' then
+   return jsonb_build_object('estado','cliente_existente');
+  end if;
+  raise;
+ end;
  if not coalesce(sin_domicilio,false) then
  insert into public.direcciones_clientes(cliente_id,alias,calle,numero,ciudad,provincia,es_principal) values(cid,'Principal',d->>'calle',d->>'numero',d->>'ciudad',d->>'provincia',true);
  end if;

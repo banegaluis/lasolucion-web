@@ -27,7 +27,7 @@ begin
   select distinct n,new.id from unnest(array[public.laso_telefono_contacto(new.telefono_principal),public.laso_telefono_contacto(new.telefono_alternativo)]) n
   where n is not null order by n;
  exception when unique_violation then
-  raise exception 'El teléfono ya está vinculado a otro cliente; revisá el CRM.' using errcode='23505',constraint='laso_contacto_telefono_unico';
+  raise exception 'El teléfono ya está vinculado a otro cliente; revisá el CRM.' using errcode='23505',constraint='laso_contacto_telefono_unico',schema='laso_contactos_unicos',table='telefonos';
  end;
  return new;
 end $$;
