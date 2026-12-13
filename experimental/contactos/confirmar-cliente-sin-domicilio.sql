@@ -1,4 +1,21 @@
 -- CANDIDATA AISLADA. No aplicar sin completar integración y concurrencia.
+-- Normalización conservadora compartida por comparación; no infiere áreas ni extensiones.
+CREATE OR REPLACE FUNCTION public.laso_telefono_contacto(p_valor text)
+RETURNS text LANGUAGE plpgsql IMMUTABLE STRICT SECURITY INVOKER SET search_path='' AS $$
+DECLARE n text;
+BEGIN
+ IF length(p_valor)>40 OR btrim(p_valor) !~ '^\+?[0-9 ()-]+$' THEN RETURN NULL; END IF;
+ n:=regexp_replace(p_valor,'[^0-9]','','g');
+ IF length(n)=13 AND left(n,3)='549' THEN n:=substr(n,4);
+ ELSIF length(n)=12 AND left(n,2)='54' THEN n:=substr(n,3);
+ ELSIF length(n)=11 AND left(n,1)='0' THEN n:=substr(n,2);
+ END IF;
+ IF n !~ '^[1-9][0-9]{9}$' THEN RETURN NULL; END IF;
+ RETURN n;
+END $$;
+REVOKE ALL ON FUNCTION public.laso_telefono_contacto(text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.laso_telefono_contacto(text) TO service_role;
+
 CREATE OR REPLACE FUNCTION public.laso_confirmar_cliente(p_numero text, p_version integer, p_evento text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -21,9 +38,9 @@ begin
  if d->>'cancelado'='true' then return jsonb_build_object('estado','incompleto'); end if;
  if sin_domicilio and d ?| array['calle','numero','ciudad','provincia'] then return jsonb_build_object('estado','incompleto'); end if;
  if d->>'listo' is distinct from 'true' or coalesce(length(trim(d->>'nombre')),0)<2 or coalesce(length(trim(d->>'apellido')),0)<2 or (not coalesce(sin_domicilio,false) and (coalesce(length(trim(d->>'calle')),0)<2 or coalesce(d->>'numero','') !~ '^[0-9]{1,8}$' or coalesce(length(trim(d->>'ciudad')),0)<2 or coalesce(length(trim(d->>'provincia')),0)<2)) then return jsonb_build_object('estado','incompleto'); end if;
- telefono:=regexp_replace(coalesce(d->>'telefono',''),'[^0-9]','','g');
- if telefono !~ '^[0-9]{10,15}$' then return jsonb_build_object('estado','incompleto'); end if;
- if exists(select 1 from public.clientes c where right(regexp_replace(c.telefono_principal,'[^0-9]','','g'),10)=right(telefono,10) or right(regexp_replace(c.telefono_alternativo,'[^0-9]','','g'),10)=right(telefono,10) or lower(trim(c.nombre_completo))=lower(trim((d->>'nombre')||' '||(d->>'apellido')))) then return jsonb_build_object('estado','cliente_existente'); end if;
+ telefono:=public.laso_telefono_contacto(d->>'telefono');
+ if telefono is null then return jsonb_build_object('estado','incompleto'); end if;
+ if exists(select 1 from public.clientes c where public.laso_telefono_contacto(c.telefono_principal)=telefono or public.laso_telefono_contacto(c.telefono_alternativo)=telefono or lower(trim(c.nombre_completo))=lower(trim((d->>'nombre')||' '||(d->>'apellido')))) then return jsonb_build_object('estado','cliente_existente'); end if;
  insert into public.clientes(nombre,apellido,telefono_principal,created_by) values(d->>'nombre',d->>'apellido',telefono,a.perfil_id) returning id into cid;
  if not coalesce(sin_domicilio,false) then
  insert into public.direcciones_clientes(cliente_id,alias,calle,numero,ciudad,provincia,es_principal) values(cid,'Principal',d->>'calle',d->>'numero',d->>'ciudad',d->>'provincia',true);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
 import {readFile} from 'node:fs/promises';
-import {contactoDesdeTexto,borradorContacto} from '../../experimental/contactos/alta-contacto.mjs';
+import {contactoDesdeTexto,borradorContacto,normalizarTelefono} from '../../experimental/contactos/alta-contacto.mjs';
 test('confirmación de contacto sin domicilio en PostgreSQL aislado',async t=>{
  const db=new PGlite();
  const a='00000000-0000-0000-0000-000000000001',p='00000000-0000-0000-0000-000000000002';
@@ -44,6 +44,20 @@ test('confirmación de contacto sin domicilio en PostgreSQL aislado',async t=>{
   for(const campo of ['telefono_principal','telefono_alternativo']){
    await preparar();await db.exec(`insert into clientes(nombre,apellido,${campo},activo) values('Otra','Prueba','+54 9 3510000123',false)`);
    assert.equal((await confirmar()).estado,'cliente_existente');assert.equal((await contar()).clientes,1);
+  }
+ });
+ await t.test('SQL y receptor coinciden al normalizar teléfonos sin inferencias',async()=>{
+  const casos=['3510000123','03510000123','54 351 000 0123','+54 9 351 000 0123','+1 3510000123','3510000123 ext 4','3510000123/3510000124','15 000 0123','',null,'0'.repeat(41)];
+  for(let i=0;i<30;i++){const n=String(3510000100+i);casos.push(n,'0'+n,'54'+n,'549'+n,'1'+n);}
+  for(const valor of casos){const r=(await db.query('select laso_telefono_contacto($1) n',[valor])).rows[0].n;assert.equal(r,normalizarTelefono(valor),String(valor));}
+ });
+ await t.test('número extranjero con mismo sufijo no se confunde con un duplicado argentino',async()=>{
+  await preparar();await db.exec("insert into clientes(nombre,apellido,telefono_principal) values('Otra','Persona','+1 3510000123')");
+  assert.equal((await confirmar()).estado,'registrado');assert.equal((await contar()).clientes,2);
+ });
+ await t.test('entrada ambigua o extranjera se rechaza sin escrituras',async()=>{
+  for(const telefono of ['+1 3510000123','3510000123 ext 4','3510000123/3510000124']){
+   await preparar({...datos,telefono});assert.equal((await confirmar()).estado,'incompleto');assert.equal((await contar()).clientes,0);
   }
  });
  await t.test('flag ausente sigue exigiendo domicilio; domicilio parcial no se ignora',async()=>{

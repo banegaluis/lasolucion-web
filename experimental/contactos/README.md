@@ -58,3 +58,11 @@ El receptor firmado se probó con alta guiada, texto con nombre/teléfono y tarj
 NO ACTIVADO: faltan concurrencia real PostgreSQL entre CRM y bot, revisión final de esquema/permisos de la migración y prueba de ficha CRM sin domicilio. PGlite no acredita concurrencia real. Tampoco se verificó Safari/iPhone ni uso real de WhatsApp. El lote VCF sigue pendiente. Los nuevos RPC deben desplegarse coordinados con el receptor, nunca el receptor candidato solo.
 
 Se encontró y publicó por separado en v63 el fallo del saludo que descartaba pedidos completos de agenda; esta rama conserva esa corrección sin activar todavía contactos ni domicilio opcional.
+
+## Auditoría de teléfonos del 13/12/2026
+
+Producción sigue en v63 ACTIVE (SHA256 ea3fe0dd7839266482745beadc2316d1d253753aaa093462153c165924c65200). Metadatos de índices confirmaron que clientes_telefono_normalizado_idx no es UNIQUE. No se consultaron registros personales ni se cambió el esquema. El bloqueo de Laso no cubre escrituras simultáneas del CRM; la activación sigue pendiente de resolver y probar esa coordinación.
+
+Se reemplazó en la SQL candidata la comparación por últimos diez dígitos por las mismas reglas conservadoras del parser de contactos: número nacional completo, prefijos 0, 54 y 549, sin inferir áreas ni descartar extensiones. Se rechazan entradas no reconocidas antes de insertar. Principal y alternativo siguen participando, incluso en clientes inactivos. La función auxiliar es invoker, sin acceso a tablas y ejecutable solo por service_role. No se aplicó en producción.
+
+31 pruebas pasadas: contacto-sin-domicilio, cliente-exacto y contactos-alta-simple con LASO_CONTACTO_CANDIDATO=1 y LASO_TEST_RELEASE=consulta-carpeta. Incluyen 161 valores comparados entre SQL y JavaScript, número extranjero con sufijo coincidente, formatos ambiguos rechazados sin escritura, confirmación exacta, rollback y receptor firmado con datos sintéticos. Esto no acredita concurrencia PostgreSQL ni uso real de WhatsApp.
