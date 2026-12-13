@@ -82,3 +82,13 @@ Metadatos de permisos consultados en Supabase: service_role tiene SELECT pero NO
 Revisar también antes de activar preparar-domicilio-sesion.sql y turno-domicilio-atomico.sql: sus bloqueos FOR SHARE deben validarse bajo los privilegios efectivos de service_role, no como propietario del fixture. Las pruebas existentes con propietario no acreditan esta compatibilidad. La candidata permanece NO desplegable por este punto y la prevención compartida de duplicados CRM/bot.
 
 Producción verificada: v63 ACTIVE. Sin migraciones, cambios de permisos ni datos reales.
+
+## Corrección de auditoría por privilegios de columna — 13/12/2026
+
+La conclusión anterior sobre imposibilidad de FOR SHARE por falta de UPDATE de tabla era incompleta y queda corregida: producción tiene UPDATE(updated_at) sobre bot_accesos y clientes. has_table_privilege(UPDATE)=false no significa ausencia de permisos de actualización por columna. La nueva prueba bajo SET ROLE service_role confirma que ese permiso limitado permite preparar la propuesta con bloqueos, mientras UPDATE de activo y permisos devuelve 42501. No se otorgó ningún permiso en producción.
+
+11 pruebas de domicilio-sesion pasadas. Incluyen control negativo sin UPDATE en ninguna columna (rechazo sin escritura), control con UPDATE(updated_at) y denegación de cambios de autorización. Los permisos de lectura del fixture son más amplios que producción: prueba focalizada en bloqueo de filas, NO certificación completa de privilegios ni RLS de todo el flujo. Las restantes pruebas de confirmación aún se ejecutan como propietario.
+
+La consulta de privilegios por columna también mostró que service_role no tiene SELECT de clientes.telefono_alternativo. La candidata de deduplicación consulta esa columna, por lo que necesita resolver ese acceso mínimo o una consulta autorizada equivalente antes de activarse. No se concede automáticamente ni se omite el chequeo de duplicados alternativos.
+
+Próximo paso: usar el bloqueo permitido por updated_at para proteger la autorización sin ampliar privilegios, ensayando orden de bloqueos y revocación. Sigue pendiente concurrencia real CRM/bot. v63 ACTIVE comprobada; sin despliegue.

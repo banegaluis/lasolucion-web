@@ -29,6 +29,30 @@ test('propuesta de domicilio vinculada a revisión de agenda existente',async t=
  const preparar=async(rev=0,e='e',s=sesion,q=propuesta)=>(await db.query("select laso_preparar_turno_domicilio('+5493512143961',1,$1,$2,$3,$4) r",[e,rev,s,q])).rows[0].r;
  const confirmar=async(code='abcdef12')=>(await db.query("select laso_confirmar_turno_domicilio($1,'+5493512143961',1,'confirmacion') r",[code])).rows[0].r;
  const contar=async()=>(await db.query('select (select count(*)::int from direcciones_clientes) direcciones,(select count(*)::int from ordenes) ordenes')).rows[0];
+ await t.test('sin UPDATE ni siquiera por columna, el bloqueo deniega y no escribe',async()=>{
+  await reset();
+  await db.exec('grant select on all tables in schema public to service_role;grant update on public.perfiles to service_role');
+  assert.equal((await db.query("select has_table_privilege('service_role','public.bot_accesos','UPDATE') permiso")).rows[0].permiso,false);
+  await db.exec('set role service_role');
+  try{await assert.rejects(preparar(),e=>e.code==='42501'&&/bot_accesos/.test(e.message));}
+  finally{await db.exec('reset role');}
+  assert.deepEqual(await contar(),{direcciones:0,ordenes:0});
+  assert.equal((await db.query('select count(*)::int n from laso_contactos_privado.turnos_domicilio')).rows[0].n,0);
+  assert.equal((await db.query('select count(*)::int n from laso_agenda_privada.sesiones')).rows[0].n,0);
+ });
+ await t.test('UPDATE solo de updated_at permite bloquear sin poder modificar autorizaciones',async()=>{
+  await reset();
+  await db.exec('alter table bot_accesos add updated_at timestamptz;alter table clientes add updated_at timestamptz;grant update(updated_at) on bot_accesos,clientes to service_role');
+  const permisos=(await db.query("select has_table_privilege('service_role','public.bot_accesos','UPDATE') tabla,has_column_privilege('service_role','public.bot_accesos','updated_at','UPDATE') marca,has_column_privilege('service_role','public.bot_accesos','permisos','UPDATE') permisos")).rows[0];
+  assert.deepEqual(permisos,{tabla:false,marca:true,permisos:false});
+  await db.exec('set role service_role');
+  try{
+   assert.deepEqual(await preparar(),{estado:'guardada',revision:1});
+   await assert.rejects(db.query("update bot_accesos set permisos=ARRAY['caja.consultar']"),e=>e.code==='42501');
+   await assert.rejects(db.query('update bot_accesos set activo=false'),e=>e.code==='42501');
+  }finally{await db.exec('reset role');}
+  assert.deepEqual(await contar(),{direcciones:0,ordenes:0});
+ });
  await t.test('preparación guarda una revisión, repite sin duplicar y no escribe negocio',async()=>{
   await reset();assert.deepEqual(await preparar(),{estado:'guardada',revision:1});assert.deepEqual(await preparar(),{estado:'guardada',revision:1,repetido:true});assert.deepEqual(await contar(),{direcciones:0,ordenes:0});
   assert.equal((await db.query('select count(*)::int n from laso_contactos_privado.turnos_domicilio')).rows[0].n,1);
