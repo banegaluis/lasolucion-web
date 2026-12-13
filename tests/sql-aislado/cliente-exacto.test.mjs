@@ -29,7 +29,9 @@ test('cliente independiente con confirmación exacta en SQL aislado',async t=>{
  await db.query("insert into perfiles values($1,true,'activo','admin')",[perfil]);
  await db.query("insert into bot_accesos values($1,$2,'+5493512143961',true,ARRAY['agenda.registrar'],1)",[acceso,perfil]);
  for(const f of ['turno-desplegado.sql','../../supabase/propuestas/agenda-conversacional.sql','../../supabase/propuestas/agenda-inicio-atomico.sql']) await db.exec(await readFile(new URL(f,import.meta.url),'utf8'));
+ if(process.env.LASO_CONTACTO_CANDIDATO==='1')for(const f of ['../../experimental/contactos/turno-domicilio-atomico.sql','../../experimental/contactos/preparar-domicilio-sesion.sql'])await db.exec(await readFile(new URL(f,import.meta.url),'utf8'));
  async function preparar(){
+  if(process.env.LASO_CONTACTO_CANDIDATO==='1')await db.exec('truncate laso_contactos_privado.turnos_domicilio');
   await db.exec('truncate laso_agenda_privada.sesiones,laso_agenda_privada.eventos,laso_agenda_privada.codigos,laso_agenda_privada.inicios,laso_turnos_confirmacion');
   await db.exec('truncate ordenes,direcciones_clientes,clientes,bot_borradores,laso_altas_pendientes restart identity cascade');
   await db.query(`insert into bot_borradores(evento_id,acceso_id,perfil_id,version_acceso,numero,tipo,texto) values ('evento-local',$1,$2,1,'+5493512143961','texto','CONFIRMAR ALTA abcdef12')`,[acceso,perfil]);
@@ -103,12 +105,14 @@ test('cliente independiente con confirmación exacta en SQL aislado',async t=>{
    }
    assert.equal(u.hostname,'local.supabase.co');
    if(u.pathname.endsWith('/rpc/bot_autorizar'))return Response.json([{acceso_id:acceso,perfil_id:perfil,version:1}]);
+   if(u.pathname.endsWith('/rpc/laso_preparar_turno_domicilio'))return Response.json((await db.query('select laso_preparar_turno_domicilio($1,$2,$3,$4,$5,$6) r',[q.p_numero,q.p_version,q.p_evento,q.p_revision,q.p_sesion,q.p_preparar])).rows[0].r);
+   if(u.pathname.endsWith('/rpc/laso_confirmar_turno_domicilio'))return process.env.LASO_CONTACTO_CANDIDATO==='1'?Response.json((await db.query('select laso_confirmar_turno_domicilio($1,$2,$3,$4) r',[q.p_codigo,q.p_numero,q.p_version,q.p_evento])).rows[0].r):Response.json({estado:'inexistente'});
    if(u.pathname.endsWith('/rpc/laso_agenda_conversar')){
     if(q.p_preparar)propuesta=q.p_preparar;
     return Response.json((await db.query('select laso_agenda_conversar($1,$2,$3,$4,$5,$6,$7,$8) r',[q.p_numero,q.p_version,q.p_evento,q.p_accion,q.p_revision??null,q.p_sesion?JSON.stringify(q.p_sesion):null,q.p_preparar?JSON.stringify(q.p_preparar):null,q.p_codigo??null])).rows[0].r);
    }
-   if(u.pathname.endsWith('/clientes')){const filas=(await db.query('select id,nombre_completo from clientes')).rows;return Response.json(filas,{headers:{'content-range':`0-${filas.length-1}/${filas.length}`}});}
-   if(u.pathname.endsWith('/direcciones_clientes')){const cid=u.searchParams.get('cliente_id').slice(3);const filas=(await db.query('select id,alias,direccion_completa from direcciones_clientes where cliente_id=$1',[cid])).rows;return Response.json(filas,{headers:{'content-range':`0-${filas.length-1}/${filas.length}`}});}
+   if(u.pathname.endsWith('/clientes')){const filas=(await db.query('select id,nombre_completo from clientes')).rows;return Response.json(filas,{headers:{'content-range':filas.length?`0-${filas.length-1}/${filas.length}`:'*/0'}});}
+   if(u.pathname.endsWith('/direcciones_clientes')){const cid=u.searchParams.get('cliente_id').slice(3);const filas=(await db.query('select id,alias,direccion_completa from direcciones_clientes where cliente_id=$1',[cid])).rows;return Response.json(filas,{headers:{'content-range':filas.length?`0-${filas.length-1}/${filas.length}`:'*/0'}});}
    if(u.pathname.endsWith('/bot_borradores')){
     const old=await db.query('select 1 from bot_borradores where evento_id=$1',[q.evento_id]);if(old.rows.length)return Response.json([]);
     await db.query('insert into bot_borradores(evento_id,acceso_id,perfil_id,version_acceso,numero,tipo,texto) values($1,$2,$3,$4,$5,$6,$7)',[q.evento_id,q.acceso_id,q.perfil_id,q.version_acceso,q.numero,q.tipo,q.texto]);return Response.json([q]);
@@ -162,6 +166,19 @@ test('cliente independiente con confirmación exacta en SQL aislado',async t=>{
      await http('CONFIRMAR ALTA '+nuevo,{id:'wamid.contacto.confirmado'});assert.match(replies.at(-1),/Cliente guardado/);
      assert.deepEqual(await contar(),{clientes:1,direcciones:0,ordenes:0});
      await http('CONFIRMAR ALTA '+nuevo,{id:'wamid.contacto.confirmado'});assert.equal((await contar()).clientes,1);
+     await http('Hola Laso, agendame para Rita Prueba mañana a las 10, una hora, para revisar el calefón',{audio:entradaPorVoz});assert.match(replies.at(-1),/domicilio/i);
+     await http('Calle Prueba 123, Córdoba, Córdoba',{audio:entradaPorVoz});assert.match(replies.at(-1),/dirección nueva se guardará/i);assert.deepEqual(await contar(),{clientes:1,direcciones:0,ordenes:0});
+     const turnoViejo=replies.at(-1).match(/CONFIRMAR ([0-9a-f]{8})/)[1];
+     await http('Mejor a las 11',{audio:entradaPorVoz});assert.match(replies.at(-1),/11:00 a 12:00/);
+     const turnoNuevo=replies.at(-1).match(/CONFIRMAR ([0-9a-f]{8})/)[1];assert.notEqual(turnoViejo,turnoNuevo);
+     await http('CONFIRMAR '+turnoViejo);assert.deepEqual(await contar(),{clientes:1,direcciones:0,ordenes:0});
+     await http('CONFIRMAR '+turnoNuevo,{audio:true});assert.deepEqual(await contar(),{clientes:1,direcciones:0,ordenes:0});
+     await db.query("update laso_contactos_privado.turnos_domicilio set titulo='FORZAR_FALLO' where codigo=$1",[turnoNuevo]);
+     await http('CONFIRMAR '+turnoNuevo);assert.deepEqual(await contar(),{clientes:1,direcciones:0,ordenes:0});
+     await db.query("update laso_contactos_privado.turnos_domicilio set titulo='revisar el calefón' where codigo=$1",[turnoNuevo]);
+     await http('CONFIRMAR '+turnoNuevo,{id:'wamid.domicilio.turno'});assert.match(replies.at(-1),/Turno registrado correctamente/);assert.doesNotMatch(replies.at(-1),/undefined/);assert.deepEqual(await contar(),{clientes:1,direcciones:1,ordenes:1});
+     await http('CONFIRMAR '+turnoNuevo,{id:'wamid.domicilio.turno'});assert.deepEqual(await contar(),{clientes:1,direcciones:1,ordenes:1});
+
     }
     await preparar();await db.exec('truncate bot_borradores,laso_altas_pendientes');
    }

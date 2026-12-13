@@ -48,3 +48,13 @@ Se decidió incluir la nueva dirección en el mismo resumen y confirmación escr
 Pendiente antes de activar: conectar propuesta/revisión/invalidez de código al diálogo existente y repetir el recorrido HTTP completo de alta sin domicilio → turno con domicilio nuevo. La tabla privada candidata aún no participa en el control de revisiones de agenda; por eso no se debe publicar esta RPC suelta. El bloqueo asesor coordina solo participantes de Laso, no todas las escrituras del CRM. Falta resolver y probar concurrencia entre ambos; las pruebas seriales de PGlite no la demuestran. Tampoco se simuló una prueba real de WhatsApp. Producción permanece v62.
 
 Rollback de esta propuesta, una vez integrada y evaluada para migración: volver al receptor previo, dejar de emitir propuestas nuevas y conservar propuestas/IDs consumidos hasta vencer reintentos; no borrar direcciones u órdenes reales. La eliminación de la función/tabla privada solo puede evaluarse tras verificar que no existan propuestas pendientes ni referencias necesarias. Actualmente no hay migración que revertir en producción.
+
+## Avance aislado del 13/12/2026
+
+La preparación de domicilio y turno se vincula a la revisión vigente de la sesión. Corrección, cancelación o inicio de otra agenda invalidan el código anterior. Confirmación y reintento verifican autorización, vigencia y consumo de sesión. La preparación es atómica con el avance de revisión y la confirmación guarda dirección y orden juntas. Un fallo de la orden revierte la dirección.
+
+El receptor firmado se probó con alta guiada, texto con nombre/teléfono y tarjeta individual; después pide domicilio, conserva duración al corregir hora, rechaza código anterior y confirmación por audio, y no duplica tras reintento. 81 pruebas pasadas en la ejecución conjunta de cliente-exacto, agenda-dialogo, turno-domicilio-atomico, domicilio-sesion, clientes-listado-webhook, clientes-listado-sin-ruta-antigua, deudores-webhook y clientes-alta-natural. Variables LASO_CONTACTO_CANDIDATO=1 y LASO_TEST_RELEASE=consulta-carpeta. Todos los datos fueron sintéticos aislados.
+
+NO ACTIVADO: faltan concurrencia real PostgreSQL entre CRM y bot, revisión final de esquema/permisos de la migración y prueba de ficha CRM sin domicilio. PGlite no acredita concurrencia real. Tampoco se verificó Safari/iPhone ni uso real de WhatsApp. El lote VCF sigue pendiente. Los nuevos RPC deben desplegarse coordinados con el receptor, nunca el receptor candidato solo.
+
+Se encontró y publicó por separado en v63 el fallo del saludo que descartaba pedidos completos de agenda; esta rama conserva esa corrección sin activar todavía contactos ni domicilio opcional.

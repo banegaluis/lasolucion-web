@@ -28,6 +28,7 @@ test('diálogo de agenda con PostgreSQL aislado y confirmación real de la RPC',
  return new Response(JSON.stringify(rows),{headers:{'content-range':`0-${rows.length-1}/${rows.length}`}});
  };
  const rpc=async(_c,r,q)=>{
+ if(r==='rpc/laso_confirmar_turno_domicilio')return {estado:'inexistente'};
  assert.equal(r,'rpc/laso_agenda_conversar');
  return (await db.query('select laso_agenda_conversar($1,$2,$3,$4,$5,$6,$7,$8) r',[q.p_numero,q.p_version,q.p_evento,q.p_accion,q.p_revision??null,q.p_sesion?JSON.stringify(q.p_sesion):null,q.p_preparar?JSON.stringify(q.p_preparar):null,q.p_codigo??null])).rows[0].r;
  };
@@ -112,6 +113,7 @@ test('diálogo de agenda con PostgreSQL aislado y confirmación real de la RPC',
    assert.equal(u.pathname,'/v27.0/1431267843408523/messages');assert.equal(q.to,'543512143961');replies.push(q.text.body);return Response.json({messages:[{id:'sintetico'}]});
   }
   if(u.pathname.endsWith('/rpc/bot_autorizar'))return Response.json([{acceso_id:a,perfil_id:p,version:1}]);
+  if(u.pathname.endsWith('/rpc/laso_confirmar_turno_domicilio'))return Response.json({estado:'inexistente'});
   if(u.pathname.endsWith('/rpc/laso_agenda_conversar'))return Response.json(await rpc(c,'rpc/laso_agenda_conversar',q));
   if(u.pathname.endsWith('/bot_borradores')){
    const old=await db.query('select 1 from bot_borradores where evento_id=$1',[q.evento_id]);if(old.rows.length)return Response.json([]);

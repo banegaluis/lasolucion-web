@@ -1,3 +1,4 @@
+import {interpretarDomicilioNuevo,resumenDomicilioNuevo} from './domicilio-turno.mjs';
 import {interpretarHoraConversacion} from './hora-conversacion.mjs';
 import {confirmacionExacta} from './confirmacion-exacta.mjs';
 import {fechaLocal} from './agenda-consulta.mjs';
@@ -72,11 +73,14 @@ export async function gestionarTurno(c,m,p,rest,onIdentidadNoResuelta=()=>{}){
  const clientes=(await get('clientes',{select:'id,nombre_completo',activo:'eq.true',limit:'1000'})).filter(x=>norm(x.nombre_completo)===norm(p.cliente));
  if(clientes.length!==1){onIdentidadNoResuelta('cliente');return 'No encontré un único cliente con ese nombre exacto. Verificá su ficha en el CRM.';}
  const cliente=clientes[0];
- const dirs=(await get('direcciones_clientes',{select:'id,alias,direccion_completa',cliente_id:'eq.'+cliente.id,activo:'eq.true',limit:'100'})).filter(x=>norm(x.alias)===norm(p.direccion)||norm(x.direccion_completa)===norm(p.direccion));
- if(dirs.length!==1){onIdentidadNoResuelta('direccion');return 'No encontré un domicilio único. Indicame el alias exacto registrado en el CRM.';}
- const d=dirs[0];const codigo=crypto.randomUUID().replace(/-/g,'').slice(0,8);
- await rest(c,'laso_turnos_confirmacion',{evento_id:m.evento_id,acceso_id:m.acceso_id,perfil_id:m.perfil_id,version_acceso:m.version_acceso,cliente_nombre:cliente.nombre_completo,domicilio:d.direccion_completa,cliente_id:cliente.id,direccion_id:d.id,titulo:p.titulo,fecha:p.fecha,inicio:p.inicio,fin:p.fin,codigo},'return=minimal');
- return 'Turno preparado (todavía no registrado):\nCliente: '+cliente.nombre_completo+'\nDirección: '+d.direccion_completa+'\nTrabajo: '+p.titulo+'\nFecha: '+p.fecha+'\nHorario: '+p.inicio+' a '+p.fin+'\nPara registrarlo y verificar disponibilidad, escribí exactamente:\nCONFIRMAR '+codigo+'\nVálido por 30 minutos.';
+ const todas=(await get('direcciones_clientes',{select:'id,alias,direccion_completa',cliente_id:'eq.'+cliente.id,activo:'eq.true',limit:'100'}));
+ const dirs=todas.filter(x=>norm(x.alias)===norm(p.direccion)||norm(x.direccion_completa)===norm(p.direccion));
+ const nuevo=todas.length===0?interpretarDomicilioNuevo(p.direccion):null;
+ if(todas.length===0&&!nuevo){onIdentidadNoResuelta('direccion');return 'Este cliente todavía no tiene domicilio. Indicame calle y número, ciudad, provincia; lo incluiré en el resumen del turno antes de guardar.';}
+ if(!nuevo&&dirs.length!==1){onIdentidadNoResuelta('direccion');return 'No encontré un domicilio único. Indicame el alias exacto registrado en el CRM.';}
+ const d=nuevo?{direccion_completa:resumenDomicilioNuevo(nuevo)}:dirs[0];const codigo=crypto.randomUUID().replace(/-/g,'').slice(0,8);
+ await rest(c,'laso_turnos_confirmacion',{evento_id:m.evento_id,acceso_id:m.acceso_id,perfil_id:m.perfil_id,version_acceso:m.version_acceso,cliente_nombre:cliente.nombre_completo,domicilio:d.direccion_completa,cliente_id:cliente.id,direccion_id:d.id,...(nuevo?{domicilio_nuevo:nuevo}:{}),titulo:p.titulo,fecha:p.fecha,inicio:p.inicio,fin:p.fin,codigo},'return=minimal');
+ return 'Turno preparado (todavía no registrado):\nCliente: '+cliente.nombre_completo+'\nDirección: '+d.direccion_completa+'\nTrabajo: '+p.titulo+'\nFecha: '+p.fecha+'\nHorario: '+p.inicio+' a '+p.fin+(nuevo?'\nLa dirección nueva se guardará junto con el turno.':'')+'\nPara registrarlo y verificar disponibilidad, escribí exactamente:\nCONFIRMAR '+codigo+'\nVálido por 30 minutos.';
 }
 
 export function normalizarFechaTurno(valor,now=new Date()){

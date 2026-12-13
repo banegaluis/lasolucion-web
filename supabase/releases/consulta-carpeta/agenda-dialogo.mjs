@@ -12,7 +12,11 @@ export async function dialogarAgenda(c,m,texto,rest,ahora=new Date()){
  const normalConsulta=texto.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
  if(tipoConsulta(texto)&&! /^(hoy|manana)$/i.test(normalConsulta))return null;
  const pedido=pedidoTurno(texto,ahora);
- if(pedido?.tipo==='confirmar')return gestionarTurno(c,m,pedido,async(cc,r,p,prefer)=>r==='rpc/laso_confirmar_turno'?rpc({p_accion:'confirmar',p_codigo:p.p_codigo}):rest(cc,r,p,prefer));
+ if(pedido?.tipo==='confirmar')return gestionarTurno(c,m,pedido,async(cc,r,p,prefer)=>{
+  if(r!=='rpc/laso_confirmar_turno')return rest(cc,r,p,prefer);
+  const nuevo=await rest(cc,'rpc/laso_confirmar_turno_domicilio',p);const resultado=Array.isArray(nuevo)?nuevo[0]:nuevo;
+  return resultado?.estado==='inexistente'?rpc({p_accion:'confirmar',p_codigo:p.p_codigo}):resultado;
+ });
  const base=await rpc({p_accion:'leer'});
  if(base?.estado!=='ok'||!Number.isSafeInteger(base.revision))throw Error('sesion_no_disponible');
  const normal=texto.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
@@ -26,7 +30,7 @@ export async function dialogarAgenda(c,m,texto,rest,ahora=new Date()){
  let guardado=false,persistenciaIntentada=false;
  const guardar=async preparar=>{
   persistenciaIntentada=true;
-  const r=await rpc({p_accion:'guardar',p_revision:base.revision,p_sesion:paso.sesion,p_preparar:preparar});
+  const r=preparar?.domicilio_nuevo?await rest(c,'rpc/laso_preparar_turno_domicilio',{...args,p_revision:base.revision,p_sesion:paso.sesion,p_preparar:preparar}):await rpc({p_accion:'guardar',p_revision:base.revision,p_sesion:paso.sesion,p_preparar:preparar});
   if(r?.estado!=='guardada'||r.revision!==base.revision+1)throw Error('conflicto_sesion');
   guardado=true;
  };
