@@ -72,3 +72,13 @@ Se reemplazó en la SQL candidata la comparación por últimos diez dígitos por
 La candidata rechaza confirmaciones recibidas hace más de 30 minutos, con fecha futura superior al margen de 60 segundos, nula o infinita. La antigüedad del borrador, el código exacto y la autorización siguen verificándose por separado. Los teléfonos con signo + requieren formato internacional argentino reconocido; no se interpreta un prefijo extranjero como número nacional por tener diez dígitos. SQL y JavaScript aplican la misma regla y las tarjetas ambiguas piden aclaración.
 
 33 pruebas aisladas pasadas en contacto-sin-domicilio, cliente-exacto y contactos-alta-simple, incluidos 164 casos de paridad SQL/JavaScript. Sin escrituras ni mensajes de prueba en producción. Verificación remota: whatsapp-interno sigue v63 ACTIVE, SHA256 ea3fe0dd7839266482745beadc2316d1d253753aaa093462153c165924c65200. Rama remota de partida comprobada: 8155622fa3240eebefd42720479d33c6050b728c. Sin despliegue de la candidata; concurrencia CRM/bot y migraciones finales siguen pendientes.
+
+## Revalidación después del bloqueo — 13/12/2026
+
+La confirmación candidata vuelve a consultar autorización después del advisory lock y exige el mismo acceso, perfil y versión. Un cambio entre ambas evaluaciones devuelve denegado antes de escribir. Pasaron 34 pruebas aisladas (contacto-sin-domicilio, cliente-exacto y contactos-alta-simple); la nueva prueba simula que la segunda autorización ya no está vigente. No demuestra intercalado multiconexión.
+
+Metadatos de permisos consultados en Supabase: service_role tiene SELECT pero NO UPDATE de bot_accesos; tiene SELECT y UPDATE de perfiles. No se cambió ningún privilegio. FOR SHARE sobre bot_accesos requeriría un privilegio que hoy no está disponible; se descartó incorporarlo al alta. La revalidación reduce la ventana pero NO protege contra una revocación posterior a la segunda lectura. Esa garantía transaccional sigue pendiente; no usar SECURITY DEFINER amplio ni otorgar actualización general de accesos para resolverla.
+
+Revisar también antes de activar preparar-domicilio-sesion.sql y turno-domicilio-atomico.sql: sus bloqueos FOR SHARE deben validarse bajo los privilegios efectivos de service_role, no como propietario del fixture. Las pruebas existentes con propietario no acreditan esta compatibilidad. La candidata permanece NO desplegable por este punto y la prevención compartida de duplicados CRM/bot.
+
+Producción verificada: v63 ACTIVE. Sin migraciones, cambios de permisos ni datos reales.

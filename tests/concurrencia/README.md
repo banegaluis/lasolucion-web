@@ -49,3 +49,5 @@ node --test tests/concurrencia/contactos.test.mjs
 Validado aquí: node --check y 13 pruebas PGlite con el esquema compartido. No se ejecutaron escenarios multiconexión en esta entrega ni se reintentó eludir la restricción de sockets ya registrada. PGlite no los sustituye. La autorización del fixture es simulada: no acredita RLS ni roles del CRM real. El insert directo representa la escritura SQL del CRM, no su interfaz. No se alteraron aserciones para admitir duplicados.
 
 Producción consultada: v63 ACTIVE. Rama remota de partida: 9372535714dfeb777db720f9034b1db9e052a6bd. Sin despliegues ni migraciones.
+
+Actualización 13/12: la candidata ahora reevalúa autorización después del bloqueo. La prueba aislada de cambio entre evaluaciones pasa; la carrera real sigue sin ejecutarse. No se afirma protección ante revocación posterior a esa segunda lectura.

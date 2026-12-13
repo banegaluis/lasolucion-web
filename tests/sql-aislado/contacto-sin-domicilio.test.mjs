@@ -21,6 +21,15 @@ test('confirmación de contacto sin domicilio en PostgreSQL aislado',async t=>{
   await preparar();assert.deepEqual(await contar(),{clientes:0,direcciones:0,ordenes:0});
   const r=await confirmar();assert.equal(r.estado,'registrado');assert.deepEqual(await confirmar(),r);assert.deepEqual(await contar(),{clientes:1,direcciones:0,ordenes:0});
  });
+ await t.test('autorización cambiada entre primera y segunda evaluación no escribe',async()=>{
+  await preparar();await db.exec('begin');
+  try{
+   await db.exec(`create sequence llamadas_autorizacion;
+    create or replace function bot_autorizar(text,text,integer) returns table(acceso_id uuid,perfil_id uuid,version int) language sql as $$select '${a}'::uuid,'${p}'::uuid,1 where nextval('public.llamadas_autorizacion')=1$$;`);
+   assert.equal((await confirmar()).estado,'denegado');assert.equal((await contar()).clientes,0);
+   assert.equal(Number((await db.query('select last_value from llamadas_autorizacion')).rows[0].last_value),2);
+  }finally{await db.exec('rollback');}
+ });
  await t.test('confirmación futura, vencida, nula o infinita no guarda clientes',async()=>{
   for(const fecha of ["clock_timestamp()+interval '2 minutes'","clock_timestamp()-interval '31 minutes'","NULL","'infinity'::timestamptz","'-infinity'::timestamptz"]){
    await preparar();await db.exec('update bot_borradores set recibido_en='+fecha);

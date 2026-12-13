@@ -22,7 +22,7 @@ CREATE OR REPLACE FUNCTION public.laso_confirmar_cliente(p_numero text, p_versio
  LANGUAGE plpgsql
  SET search_path TO ''
 AS $function$
-declare b public.laso_altas_pendientes%rowtype; a record; d jsonb; cid uuid; telefono text; e record; sin_domicilio boolean;
+declare b public.laso_altas_pendientes%rowtype; a record; vigente record; d jsonb; cid uuid; telefono text; e record; sin_domicilio boolean;
 begin
  if p_numero is distinct from '+5493512143961' then return jsonb_build_object('estado','denegado'); end if;
  select * into a from public.bot_autorizar(p_numero,'agenda.registrar',p_version);
@@ -30,6 +30,9 @@ begin
  select recibido_en,texto into e from public.bot_borradores where evento_id=p_evento and acceso_id=a.acceso_id and perfil_id=a.perfil_id and version_acceso=a.version and numero=p_numero and tipo='texto';
  if not found or e.recibido_en is null or not isfinite(e.recibido_en) or e.recibido_en>clock_timestamp()+interval '60 seconds' or e.recibido_en<clock_timestamp()-interval '30 minutes' or lower(btrim(e.texto)) !~ '^confirmar alta [0-9a-f]{8}$' then return jsonb_build_object('estado','confirmacion_invalida'); end if;
  perform pg_advisory_xact_lock(hashtext('laso_turno'),0);
+ -- Revalidar después de esperar; no amplía permisos ni garantiza bloqueo de la revocación.
+ select * into vigente from public.bot_autorizar(p_numero,'agenda.registrar',p_version);
+ if vigente.acceso_id is distinct from a.acceso_id or vigente.perfil_id is distinct from a.perfil_id or vigente.version is distinct from a.version then return jsonb_build_object('estado','denegado'); end if;
  select * into b from public.laso_altas_pendientes where acceso_id=a.acceso_id and perfil_id=a.perfil_id and version_acceso=a.version order by creado desc,id desc limit 1 for update;
  if not found or b.datos->>'solo_cliente' is distinct from 'true' or b.creado>e.recibido_en or b.creado<now()-interval '30 minutes' then return jsonb_build_object('estado','vencido'); end if;
  if lower(btrim(e.texto)) is distinct from 'confirmar alta '||b.codigo then return jsonb_build_object('estado','confirmacion_invalida'); end if;
