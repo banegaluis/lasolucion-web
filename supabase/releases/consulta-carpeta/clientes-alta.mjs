@@ -70,7 +70,7 @@ async function agendaActiva(c,m,rest){
 }
 export async function respuestaAltaPendiente(c,m,texto,rest){
  if(!texto||texto.length>180||/[;\n:¿?]/.test(texto)||/\b(no|cancelar|cancela|confirmar|crear|agendame|agenda|borrar|pagar|enviar)\b/i.test(norm(texto)))return null;
- const b=await pendiente(c,m);if(!b||await agendaActiva(c,m,rest))return null;
+ const b=await pendiente(c,m);if(!b)return null;
  const campo=siguienteDatoAlta(b.datos);if(!campo||b.datos.pregunta!==campo)return null;
  if(campo==='seleccion'){
   const opcion=/^[1-5]$/.test(texto.trim())?Number(texto.trim()):0;
@@ -97,11 +97,12 @@ export async function gestionarCliente(c,m,p,texto,rest){
   if(!b.datos.listo)return preguntas[siguienteDatoAlta(b.datos)]||'Faltan datos.';
   if(p.tipo==='asentir')return 'Para guardar este resumen, escribí CONFIRMAR ALTA '+b.codigo+'.';
   if(p.codigo!==b.codigo)return 'El código no corresponde al resumen vigente. Revisá el último resumen antes de confirmar.';
-  if(await agendaActiva(c,m,rest))return 'Hay un turno en preparación. Escribí Cancelar para descartar ese borrador antes de confirmar el alta.';
+  const retomar=await agendaActiva(c,m,rest);
   const r=await rest(c,'rpc/laso_confirmar_cliente',{p_numero:m.numero,p_version:m.version_acceso,p_evento:m.evento_id});const z=Array.isArray(r)?r[0]:r;
-  return z?.estado==='registrado'?'✅ Cliente guardado correctamente en el CRM. No creé ningún trabajo ni envié mensajes al cliente.\nPara asignarle un trabajo, escribí Agendame y seleccioná '+[b.datos.nombre,b.datos.apellido].join(' ')+'.':({cliente_existente:'Ese cliente o teléfono ya figura en el CRM. No creé duplicados.',vencido:'El alta venció o fue reemplazada. Escribí Crear cliente.',incompleto:'Faltan datos para guardar el cliente.'})[z?.estado]||'No pude confirmar el alta. Revisá el CRM antes de reintentar.';
+  return z?.estado==='registrado'?'✅ Cliente guardado correctamente en el CRM. No creé ningún trabajo ni envié mensajes al cliente.\n'+(retomar?'Para retomar el turno que quedó en preparación, escribí cliente: ':'Para asignarle un trabajo, escribí Agendame y seleccioná ')+[b.datos.nombre,b.datos.apellido].join(' ')+(retomar?'\nEl turno sigue pendiente y necesitará su propia confirmación.':'.'):({cliente_existente:'Ese cliente o teléfono ya figura en el CRM. No creé duplicados.',vencido:'El alta venció o fue reemplazada. Escribí Crear cliente.',incompleto:'Faltan datos para guardar el cliente.'})[z?.estado]||'No pude confirmar el alta. Revisá el CRM antes de reintentar.';
  }
- if(p.tipo==='nuevo'&&await agendaActiva(c,m,rest))return 'Hay un turno en preparación. Escribí Cancelar para descartar ese borrador y después Crear cliente.';
+ // El alta explícita es independiente: no cancela ni modifica la sesión de agenda.
+ if(p.tipo==='nuevo')await agendaActiva(c,m,rest); // Fallar cerrado si no se puede leer el contexto.
  if(p.tipo!=='nuevo'&&!b)return p.tipo==='cancelar'?'No hay un alta pendiente.':null;
  const base=p.datosContacto||(p.tipo==='respuesta'?p.base:b?.datos||{});
  const {datos:d}=extraerAlta(p.tipo==='respuesta'?p.texto:p.tipo==='nuevo'?(p.nombreInicial?'nombre: '+p.nombreInicial:''):texto,base);
