@@ -90,12 +90,13 @@ export async function gestionarCliente(c,m,p,texto,rest){
  // Defensa adicional para llamadas antiguas: nunca listar directamente con service_role.
  if(p.tipo==='listar')return 'Para consultar clientes, escribí Listado de clientes.';
  const b=p.tipo==='nuevo'?null:await pendiente(c,m);
- if(p.tipo==='asentir'&&(!b||!b.datos.listo||await agendaActiva(c,m,rest)))return null;
+ // Una respuesta afirmativa a un alta no debe caer como dato libre del turno.
+ if(p.tipo==='asentir'&&!b)return null;
  if(p.tipo==='confirmar'||p.tipo==='asentir'){
   if(m.tipo!=='texto')return 'Para guardar al cliente, escribí CONFIRMAR ALTA en texto.';
   if(!b)return 'No tengo un alta de cliente pendiente vigente. Escribí Crear cliente.';
   if(!b.datos.listo)return preguntas[siguienteDatoAlta(b.datos)]||'Faltan datos.';
-  if(p.tipo==='asentir')return 'Para guardar este resumen, escribí CONFIRMAR ALTA '+b.codigo+'.';
+  if(p.tipo==='asentir')return 'Para guardar solo al cliente de este resumen, escribí CONFIRMAR ALTA '+b.codigo+'. El turno requiere su propia confirmación.';
   if(p.codigo!==b.codigo)return 'El código no corresponde al resumen vigente. Revisá el último resumen antes de confirmar.';
   const retomar=await agendaActiva(c,m,rest);
   const r=await rest(c,'rpc/laso_confirmar_cliente',{p_numero:m.numero,p_version:m.version_acceso,p_evento:m.evento_id});const z=Array.isArray(r)?r[0]:r;

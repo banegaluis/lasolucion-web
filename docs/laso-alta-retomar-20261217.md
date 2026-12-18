@@ -9,3 +9,9 @@ Pruebas: 146 aprobadas, 0 fallidas, 0 omitidas. Incluyen receptor HTTP con HMAC 
 No desplegado: el paquete candidato completo todavía depende de revisión de permisos mínimos (telefono_alternativo), RPC de domicilio, resolución de teléfonos compartidos y prueba PostgreSQL multiconexión en un entorno autorizado con sockets Unix. La propuesta global de unicidad no se activa porque cambia el comportamiento actual del CRM. Las pruebas PGlite no prueban concurrencia real. No se pidió una nueva prueba a Luis ni se modificó producción.
 
 Reversión del cambio de conversación: restaurar clientes-alta.mjs del commit remoto anterior. No requiere migración ni altera sesiones existentes. Esta reversión por sí sola tampoco autoriza desplegar un paquete incompleto. Falta verificar el flujo completo en WhatsApp y Safari/iPhone después de un despliegue autorizado y coordinado.
+
+## Afirmaciones ambiguas con dos borradores
+
+Revisión posterior del 17/12: se corrigió una regresión de la candidata. Con alta y agenda simultáneas, gestionarCliente devolvía null para «sí», «confirmo» o «CONFIRMAR ALTA» sin código; el receptor podía entregarlos al diálogo de agenda como dato libre. Ahora, mientras exista un alta pendiente, esa intención permanece en el flujo del alta: pregunta el dato faltante o pide CONFIRMAR ALTA con el código vigente. Nunca confirma automáticamente ni modifica la agenda. Sin alta pendiente se mantiene el comportamiento anterior.
+
+Se ampliaron las aserciones del receptor firmado para texto/transcripción, antes y después de completar nombre/teléfono, verificando que ambos borradores y el contador de confirmaciones permanezcan intactos. Regresión reejecutada: 146 aprobadas, 0 fallidas, 0 omitidas. Sigue siendo una candidata sin despliegue. Supabase volvió a informar v63 ACTIVE. No hubo cambios de datos reales, credenciales o Meta, ni mensajes enviados. Continúan los bloqueos de activación documentados arriba.

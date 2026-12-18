@@ -36,7 +36,10 @@ test('alta independiente conserva el borrador de turno sin confirmarlo',async t=
    assert.equal(alta.datos.listo,true);assert.deepEqual(sesion,original);assert.equal(confirmaciones,0);
   });
   await t.test('sí ambiguo, audio y código viejo no confirman el alta',async()=>{
-   assert.equal(await gestionarCliente(c,m,{tipo:'asentir'},'sí',rest),null);
+   const antes=structuredClone(alta);
+   const aclaracion=await gestionarCliente(c,m,{tipo:'asentir'},'sí',rest);
+   assert.match(aclaracion,/guardar solo al cliente/);assert.match(aclaracion,/propia confirmación/);
+   assert.deepEqual(alta,antes);assert.deepEqual(sesion,original);
    await gestionarCliente(c,{...m,tipo:'audio'},{tipo:'confirmar',codigo:alta.codigo},'confirmar',rest);
    await gestionarCliente(c,m,{tipo:'confirmar',codigo:'00000000'},'confirmar',rest);
    assert.equal(confirmaciones,0);

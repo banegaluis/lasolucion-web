@@ -37,9 +37,16 @@ test('alta con turno pendiente por receptor firmado y transcripción sintética'
   for(const audio of [false,true]){
    alta=null;const antes=confirmaciones;
    await http('Laso, cargame un cliente nuevo',{audio});assert.match(replies.at(-1),/nombre y apellido/);
+   const vacia=structuredClone(alta);
+   await http('sí',{audio});assert.match(replies.at(-1),/nombre y apellido|en texto/);assert.deepEqual(alta,vacia);
    await http('Rita Prueba',{audio});assert.match(replies.at(-1),/teléfono/);
    await http('3510000123',{audio});assert.match(replies.at(-1),/CONFIRMAR ALTA/);
    assert.equal(confirmaciones,antes);assert.deepEqual(sesion,copia);
+   const resumen=structuredClone(alta);
+   for(const texto of ['sí','confirmo','CONFIRMAR ALTA']){
+    await http(texto,{audio});assert.match(replies.at(-1),/CONFIRMAR ALTA/);
+    assert.deepEqual(alta,resumen);assert.deepEqual(sesion,copia);assert.equal(confirmaciones,antes);
+   }
    await http('CONFIRMAR ALTA '+alta.codigo,{audio:true});assert.equal(confirmaciones,antes);
    const id='wamid.confirmacion.'+audio;
    await http('CONFIRMAR ALTA '+alta.codigo,{id});assert.equal(confirmaciones,antes+1);
