@@ -61,3 +61,9 @@ Se amplió el ensayo HTTP firmado para respuestas sintéticas del CRM cliente_ex
 ## Revalidar resumen antes de confirmar — 18/12/2026
 
 El receptor candidato ahora vuelve a calcular el dato faltante y exige listo === true antes de llamar la RPC de confirmación. Una marca obsoleta o de tipo incorrecto ya no basta para considerar completo el borrador. No cambia la validación SQL, que sigue siendo autoridad final. Ocho variantes sintéticas (nombre, apellido, teléfono ausente/corto, dirección obligatoria incompleta y marcas listo no booleanas/falsa), tanto ante código como asentimiento, no llaman RPC ni escriben. Pasaron 10 pruebas focalizadas incluyendo receptor firmado y conservación del turno. No se desplegó; v64 ACTIVE verificada con hash sin cambios. Continúan pendientes requisitos de base, concurrencia real y WhatsApp real. Reversión: revertir el commit candidato.
+
+## Regresión SQL tras unificar alta mínima — 18/12/2026
+
+La ejecución amplia dio 148 pruebas aprobadas y 3 fallos reportados (dos casos texto/voz y su grupo padre): el recorrido de compatibilidad todavía esperaba domicilio obligatorio al iniciar un alta nueva. Se actualizó ese fixture para comprobar primero que el inicio pide teléfono y luego representar explícitamente un borrador anterior que requiere dirección. Se conserva la cobertura de alta nueva sin domicilio del mismo archivo y no se cambió código de negocio para satisfacer expectativas antiguas.
+
+Reejecutado cliente-exacto.test.mjs: 13 aprobadas, cero fallidas, con receptor firmado y SQL PGlite aislado, confirmaciones separadas, correcciones, deduplicación y rollback. No se presenta como una nueva ejecución completa de 151 pruebas ni como prueba de concurrencia multiconexión. Supabase ACTIVE_HEALTHY y rama remota 4ec9c9a verificados. No hubo despliegue ni uso de datos reales.

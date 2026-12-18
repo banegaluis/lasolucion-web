@@ -190,7 +190,12 @@ test('cliente independiente con confirmación exacta en SQL aislado',async t=>{
     await http(texto,{audio:entradaPorVoz});assert.match(replies.at(-1),/nombre y apellido/);
     assert.deepEqual(await contar(),{clientes:0,direcciones:0,ordenes:0});
    }
-   for(const [texto,patron] of [['Laso, creá un cliente: Juan Sintético',/dirección completa/],['Calle Prueba 123, Córdoba',/teléfono/],['3510000000',/CONFIRMAR ALTA/]]){
+   await http('Laso, creá un cliente: Juan Sintético',{audio:entradaPorVoz});
+   assert.match(replies.at(-1),/teléfono/);
+   // Compatibilidad: simular un borrador previo que todavía requiere dirección.
+   // El recorrido nuevo sin domicilio se prueba arriba con SQL real aislado.
+   await db.exec(`update laso_altas_pendientes set datos=datos || '{"domicilio_pendiente":false,"pregunta":"direccion","listo":false}'::jsonb`);
+   for(const [texto,patron] of [['Calle Prueba 123, Córdoba',/teléfono/],['3510000000',/CONFIRMAR ALTA/]]){
     assert.equal((await http(texto,{audio:entradaPorVoz})).status,200);assert.match(replies.at(-1),patron);
    }
    const viejo=replies.at(-1).match(/CONFIRMAR ALTA ([0-9a-f]{8})/)[1];
