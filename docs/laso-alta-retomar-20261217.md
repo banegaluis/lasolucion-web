@@ -23,3 +23,11 @@ Se detectó una ventana entre las dos lecturas del alta: respuestaAltaPendiente 
 Regresión de esta revisión: 148 aprobadas, 0 fallidas y 0 omitidas, incluyendo receptor firmado, SQL aislado y la nueva prueba de respuesta demorada. El cambio sigue en rama candidata, no desplegado.
 
 El control de proyecto identificó INACTIVE como causa concreta de la inaccesibilidad SQL. Se solicitó reanudar el mismo proyecto mediante restore_project; Supabase devolvió success:true y luego COMING_UP. No se restauró un backup, no se cambió el plan, no se tocaron credenciales ni registros. La función seguía informando v63 ACTIVE; ese indicador por sí solo no prueba disponibilidad de la base ni uso real de WhatsApp. La recuperación debe verificarse con ACTIVE_HEALTHY y consulta SQL de solo lectura antes de afirmar que terminó.
+
+## Recuperación comprobada — 18/12/2026, Córdoba
+
+get_project devolvió ACTIVE_HEALTHY y execute_sql completó una consulta de solo lectura con lectura_ok=true. La reanudación solicitada previamente terminó. whatsapp-interno figura v64 ACTIVE con SHA256 ea3fe0dd7839266482745beadc2316d1d253753aaa093462153c165924c65200, idéntico al hash registrado de v63. No se desplegó código de la candidata: el cambio de número de versión observado no acredita ninguna funcionalidad nueva.
+
+Metadatos comprobados tras recuperar la base: service_role todavía carece de SELECT sobre clientes.telefono_alternativo; no existen laso_preparar_turno_domicilio ni laso_confirmar_turno_domicilio en public. laso_confirmar_cliente sigue SECURITY INVOKER, ejecutable por service_role y no por anon/authenticated. No se otorgaron privilegios ni se instalaron funciones. No se leyeron clientes, mensajes ni audios.
+
+Se reejecutaron las 8 pruebas focalizadas de respuesta vigente, coexistencia alta/turno y receptor HTTP firmado: 8 aprobadas, 0 fallidas. Son ensayos sintéticos locales; no prueban recepción real de WhatsApp, Safari/iPhone ni concurrencia multiconexión. La disponibilidad SQL recuperada permite continuar la auditoría, pero la candidata sigue sin estar lista para activación por los requisitos de base y concurrencia documentados. No se debe presentar v64 como el alta simplificada.
