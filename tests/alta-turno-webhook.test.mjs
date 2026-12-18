@@ -4,7 +4,7 @@ import {createHmac} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 test('alta con turno pendiente por receptor firmado y transcripción sintética',async()=>{
  const original={fetch:globalThis.fetch,Deno:globalThis.Deno,info:console.info,warn:console.warn};
- let alta=null,confirmaciones=0;const sesion={campos:{fecha:'2026-12-19',inicio:'10:00',fin:'11:00',trabajo:'Revisar calefón'},duracionMin:60};const copia=structuredClone(sesion);
+ let alta=null,confirmaciones=0,resultadoAlta='registrado';const sesion={campos:{fecha:'2026-12-19',inicio:'10:00',fin:'11:00',trabajo:'Revisar calefón'},duracionMin:60};const copia=structuredClone(sesion);
  let handler,transcripcion='',permitido=true,seq=0;const eventos=new Set(),replies=[],rutas=[];let revocarTrasLectura=false,lecturas=0;
  const env={WHATSAPP_BOT_MODO:'interno',WHATSAPP_APP_SECRET:'sintetica',WHATSAPP_VERIFY_TOKEN:'local',WHATSAPP_PHONE_NUMBER_ID:'1431267843408523',SUPABASE_URL:'https://local.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'local',WHATSAPP_ACCESS_TOKEN:'local',GROQ_API_KEY:'local'};
  globalThis.Deno={env:{get:k=>env[k]},serve:h=>handler=h};console.info=console.warn=()=>{};
@@ -23,7 +23,7 @@ test('alta con turno pendiente por receptor firmado y transcripción sintética'
    if(opts.method==='POST'){alta={...q,creado:new Date().toISOString()};return new Response(null,{status:201});}
    return Response.json(alta?[alta]:[]);
   }
-  if(u.pathname.endsWith('/rpc/laso_confirmar_cliente')){confirmaciones++;return Response.json({estado:'registrado',cliente_id:'sintetico'});}
+  if(u.pathname.endsWith('/rpc/laso_confirmar_cliente')){confirmaciones++;return Response.json({estado:resultadoAlta,...(resultadoAlta==='registrado'?{cliente_id:'sintetico'}:{})});}
   throw Error('Ruta de negocio inesperada '+u.pathname);
  };
  async function http(text,{audio=false,id='wamid.test.'+(++seq),from='5493512143961',firma=true,forwarded=false}={}){
@@ -61,6 +61,25 @@ test('alta con turno pendiente por receptor firmado y transcripción sintética'
    assert.match(replies.at(-1),/cliente: Rita Prueba/);assert.match(replies.at(-1),/propia confirmación/);
    await http('CONFIRMAR ALTA '+alta.codigo,{id});assert.equal(confirmaciones,antes+1);
    assert.deepEqual(sesion,copia);
+  }
+  // Rechazos del CRM no consumen ni reescriben el borrador en el receptor.
+  for(const estado of ['cliente_existente','incompleto','vencido','no_autorizado']){
+   resultadoAlta=estado;
+   await http('Laso, cargame a Rita Prueba, teléfono 3510000123');
+   const pendiente=structuredClone(alta),antes=confirmaciones;
+   const id='wamid.rechazo.'+(++seq);
+   await http('CONFIRMAR ALTA '+alta.codigo,{id});
+   assert.equal(confirmaciones,antes+1);assert.deepEqual(alta,pendiente);assert.deepEqual(sesion,copia);
+   assert.doesNotMatch(replies.at(-1),/Cliente guardado|Para retomar/);
+   await http('CONFIRMAR ALTA '+alta.codigo,{id});assert.equal(confirmaciones,antes+1);
+   // Una corrección posterior conserva identidad y turno, y exige un nuevo código escrito.
+   await http('teléfono: 3510000124',{audio:true});
+   assert.equal(alta.datos.nombre,'Rita');assert.equal(alta.datos.telefono,'3510000124');
+   assert.notEqual(alta.codigo,pendiente.codigo);assert.deepEqual(sesion,copia);
+   resultadoAlta='registrado';
+   await http('CONFIRMAR ALTA '+pendiente.codigo);assert.equal(confirmaciones,antes+1);
+   await http('CONFIRMAR ALTA '+alta.codigo);assert.equal(confirmaciones,antes+2);
+   assert.match(replies.at(-1),/Cliente guardado/);assert.deepEqual(sesion,copia);
   }
   const n=replies.length;
   assert.equal((await http('Crear cliente',{firma:false})).status,403);
