@@ -31,3 +31,9 @@ get_project devolvió ACTIVE_HEALTHY y execute_sql completó una consulta de sol
 Metadatos comprobados tras recuperar la base: service_role todavía carece de SELECT sobre clientes.telefono_alternativo; no existen laso_preparar_turno_domicilio ni laso_confirmar_turno_domicilio en public. laso_confirmar_cliente sigue SECURITY INVOKER, ejecutable por service_role y no por anon/authenticated. No se otorgaron privilegios ni se instalaron funciones. No se leyeron clientes, mensajes ni audios.
 
 Se reejecutaron las 8 pruebas focalizadas de respuesta vigente, coexistencia alta/turno y receptor HTTP firmado: 8 aprobadas, 0 fallidas. Son ensayos sintéticos locales; no prueban recepción real de WhatsApp, Safari/iPhone ni concurrencia multiconexión. La disponibilidad SQL recuperada permite continuar la auditoría, pero la candidata sigue sin estar lista para activación por los requisitos de base y concurrencia documentados. No se debe presentar v64 como el alta simplificada.
+
+## Vigencia temporal del borrador — 18/12/2026
+
+Se corrigió la lectura de pendientes del receptor candidato: antes una fecha futura producía una edad negativa y satisfacía el límite máximo de 30 minutos. Ahora se exige edad finita entre cero y 30 minutos. Se conserva el límite inclusivo anterior; no se renueva el plazo ni se cambia la validación SQL.
+
+Pruebas focalizadas: 13 aprobadas, 0 fallidas. Incluyen fecha futura de un milisegundo y un día, vencimiento, fecha inválida/nula/infinita, límites válidos y ausencia de llamadas de escritura/confirmación ante un pendiente inválido. También pasaron receptor firmado, respuesta tardía, alta natural y conservación de turno. Son pruebas sintéticas; no sustituyen concurrencia real. Producción verificada v64 ACTIVE; cambio no desplegado. Siguen pendientes los requisitos de base y concurrencia indicados antes.

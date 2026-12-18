@@ -62,7 +62,7 @@ async function get(c,table,params){
 }
 async function pendiente(c,m){
  const rows=await get(c,'laso_altas_pendientes',{select:'datos,creado,codigo,orden_id,cliente_id',acceso_id:'eq.'+m.acceso_id,perfil_id:'eq.'+m.perfil_id,version_acceso:'eq.'+m.version_acceso,order:'creado.desc,id.desc',limit:'1'});
- const b=rows[0];return b&&b.datos?.solo_cliente&&!b.datos.cancelado&&!b.cliente_id&&!b.orden_id&&Number.isFinite(Date.parse(b.creado))&&Date.now()-Date.parse(b.creado)<=1800000?b:null;
+ const b=rows[0],edad=Date.now()-Date.parse(b?.creado);return b&&b.datos?.solo_cliente&&!b.datos.cancelado&&!b.cliente_id&&!b.orden_id&&Number.isFinite(edad)&&edad>=0&&edad<=1800000?b:null;
 }
 async function agendaActiva(c,m,rest){
  const r=await rest(c,'rpc/laso_agenda_conversar',{p_numero:m.numero,p_version:m.version_acceso,p_evento:m.evento_id,p_accion:'leer'});const a=Array.isArray(r)?r[0]:r;
