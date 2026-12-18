@@ -51,3 +51,19 @@ Validado aquí: node --check y 13 pruebas PGlite con el esquema compartido. No s
 Producción consultada: v63 ACTIVE. Rama remota de partida: 9372535714dfeb777db720f9034b1db9e052a6bd. Sin despliegues ni migraciones.
 
 Actualización 13/12: la candidata ahora reevalúa autorización después del bloqueo. La prueba aislada de cambio entre evaluaciones pasa; la carrera real sigue sin ejecutarse. No se afirma protección ante revocación posterior a esa segunda lectura.
+
+## Ensayo de la propuesta compartida — 17/12/2026
+
+El arnés anterior no instalaba la propuesta de unicidad: evaluaba únicamente la consulta previa de la RPC. Se agregó un modo explícito que instala el registro privado **solo en el clúster efímero creado por el test**:
+
+```sh
+LASO_TEST_UNICIDAD_PROPUESTA=1 node --test tests/concurrencia/contactos.test.mjs
+```
+
+Ese modo incluye el registro privado en el TRUNCATE del fixture y exige la respuesta cliente_existente de la RPC ante el conflicto conocido. Agrega ambos órdenes de escritura: CRM pendiente y Laso esperando con rollback del CRM; Laso pendiente y CRM intentando el teléfono equivalente como alternativo. Conserva doble confirmación y revocación. Sin la variable, se mantiene el ensayo de la candidata sin restricción compartida; no debe interpretarse como una versión apta para publicar.
+
+Resultado real del 17/12: comprobación de sintaxis correcta; ejecución PostgreSQL 17.7 bloqueada al crear el socket Unix privado con Operation not permitted. Un grupo fallido por infraestructura, cero escenarios multiconexión ejecutados. Clúster temporal eliminado. No se cambió de puerto, no se elevaron permisos y no se conectó a otra base para evitar el bloqueo.
+
+Validación complementaria PGlite: 13 pruebas aprobadas, 0 fallidas entre contactos-unicos-propuesta y contacto-conflicto-insert, incluyendo el reinicio del fixture con la nueva tabla y la posterior inserción. No equivale a concurrencia real ni acredita RLS de producción. La unicidad global continúa sin activar por su impacto en teléfonos compartidos legítimos.
+
+Auditoría remota de esta revisión: get_edge_function informó v63 ACTIVE. Dos consultas de metadatos SQL (la segunda limitada a un permiso de columna) devolvieron Database is possibly not accessible at the moment. No se revalidaron los permisos ni las RPC de producción en esta ejecución; no se infiere que WhatsApp esté caído. No hubo DDL, migraciones, cambios de datos reales ni envíos. Antes de publicar sigue siendo necesario recuperar acceso de lectura a la base y ejecutar los ensayos en un entorno de desarrollo autorizado que permita sockets Unix.

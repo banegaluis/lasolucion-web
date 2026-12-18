@@ -9,6 +9,7 @@ import pg from 'pg';
 
 // Cluster efímero propio, socket privado; no acepta DATABASE_URL ni accede a Supabase.
 test('concurrencia de contactos CRM y Laso en PostgreSQL local',async t=>{
+ const propuesta=process.env.LASO_TEST_UNICIDAD_PROPUESTA==='1';
  const root=await mkdtemp(join(tmpdir(),'laso-pg-'));
  const pkg=dirname(dirname(fileURLToPath(import.meta.resolve('@embedded-postgres/linux-x64'))));
  const native=join(pkg,'native');
@@ -24,9 +25,10 @@ test('concurrencia de contactos CRM y Laso en PostgreSQL local',async t=>{
   const admin=await connect('control'),a=await connect('confirmacion-a'),b=await connect('confirmacion-b');
   await admin.query(await readFile(new URL('./contactos-esquema.sql',import.meta.url),'utf8'));
   await admin.query(await readFile(new URL('../../experimental/contactos/confirmar-cliente-sin-domicilio.sql',import.meta.url),'utf8'));
+  if(propuesta)await admin.query(await readFile(new URL('../../experimental/contactos/telefonos-unicos-propuesta.sql',import.meta.url),'utf8'));
   const acceso='00000000-0000-0000-0000-000000000001',perfil='00000000-0000-0000-0000-000000000002';
   async function preparar(){
-   await admin.query('truncate direcciones_clientes,clientes,ordenes,bot_borradores,laso_altas_pendientes;update acceso set activo=true');
+   await admin.query('truncate '+(propuesta?'laso_contactos_unicos.telefonos,':'')+'direcciones_clientes,clientes,ordenes,bot_borradores,laso_altas_pendientes;update acceso set activo=true');
    const datos={solo_cliente:true,domicilio_pendiente:true,listo:true,nombre:'Rita',apellido:'Prueba',telefono:'3510000123'};
    await admin.query("insert into laso_altas_pendientes(codigo,acceso_id,perfil_id,version_acceso,creado,datos) values('abcdef12',$1,$2,1,now()-interval '1 minute',$3)",[acceso,perfil,datos]);
    await admin.query("insert into bot_borradores(evento_id,acceso_id,perfil_id,version_acceso,numero,tipo,texto) values('e',$1,$2,1,'+5493512143961','texto','CONFIRMAR ALTA abcdef12')",[acceso,perfil]);
@@ -53,9 +55,28 @@ test('concurrencia de contactos CRM y Laso en PostgreSQL local',async t=>{
    const pendiente=confirmar(b).then(value=>({value}),error=>({error}));
    try{await esperarBloqueo('confirmacion-b');}finally{await a.query('commit');}
    const resultado=await pendiente;
-   assert.ok(resultado.error?.code==='23505'||resultado.value?.estado==='cliente_existente');
+   if(propuesta)assert.deepEqual(resultado.value,{estado:'cliente_existente'});
+   else assert.ok(resultado.error?.code==='23505'||resultado.value?.estado==='cliente_existente');
    assert.equal(await contar(),1);
   });
+  if(propuesta){
+   await t.test('rollback del CRM libera el teléfono para el alta de Laso',async()=>{
+    await preparar();await a.query('begin');
+    await a.query("insert into clientes(nombre,apellido,telefono_principal) values('Persona','CRM','+54 9 3510000123')");
+    const pendiente=confirmar(b).then(value=>({value}),error=>({error}));
+    try{await esperarBloqueo('confirmacion-b');}finally{await a.query('rollback');}
+    const resultado=await pendiente;assert.equal(resultado.value?.estado,'registrado');
+    assert.equal(await contar(),1);assert.deepEqual(await confirmar(b),resultado.value);
+   });
+   await t.test('alta de Laso sin commit bloquea duplicado desde CRM',async()=>{
+    await preparar();await a.query('begin');const primero=await confirmar(a);
+    const pendiente=b.query("insert into clientes(nombre,apellido,telefono_alternativo) values('Persona','CRM','+54 9 3510000123')").then(value=>({value}),error=>({error}));
+    try{await esperarBloqueo('confirmacion-b');}finally{await a.query('commit');}
+    const resultado=await pendiente;assert.equal(primero.estado,'registrado');
+    assert.equal(resultado.error?.code,'23505');assert.equal(resultado.error?.constraint,'laso_contacto_telefono_unico');
+    assert.equal(await contar(),1);assert.deepEqual(await confirmar(b),primero);
+   });
+  }
   await t.test('revocar acceso durante espera impide el alta',async()=>{
    await preparar();await a.query("begin;select pg_advisory_xact_lock(hashtext('laso_turno'),0)");
    const pendiente=confirmar(b);await esperarBloqueo('confirmacion-b');await admin.query('update acceso set activo=false');await a.query('commit');

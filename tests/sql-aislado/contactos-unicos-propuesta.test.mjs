@@ -49,5 +49,11 @@ test('propuesta de unicidad compartida principal/alternativo — solo aislamient
    assert.deepEqual((await db.query('select * from clientes order by id')).rows,antes);
    await assert.rejects(insertar('3510000126'),e=>e.code==='23505');
   });
+  await t.test('reinicio explícito del fixture incluye registro privado y no deja reservas',async()=>{
+   await db.exec('truncate laso_contactos_unicos.telefonos,direcciones_clientes,clientes,ordenes,bot_borradores,laso_altas_pendientes');
+   assert.equal((await db.query('select count(*)::int n from laso_contactos_unicos.telefonos')).rows[0].n,0);
+   await insertar('3510000126');
+   assert.equal((await db.query('select count(*)::int n from clientes')).rows[0].n,1);
+  });
  }finally{await db.close();}
 });
