@@ -71,3 +71,17 @@ Reejecutado cliente-exacto.test.mjs: 13 aprobadas, cero fallidas, con receptor f
 ## Cancelación independiente — 18/12/2026
 
 Se extendió el ensayo del receptor firmado con Cancelar alta por texto y transcripción sintética: invalida el código previo, conserva fecha/horario/trabajo del turno y una segunda cancelación no reescribe el pendiente. Reiniciar explícitamente Crear cliente no recupera nombre/teléfono cancelados ni permite confirmar con el código viejo. Diez pruebas focalizadas pasaron; las llamadas de red están sustituidas localmente. No se cambió código de negocio ni se verificó concurrencia con esta prueba. Producción v64 ACTIVE conserva su hash; no hubo despliegue ni mensajes reales. Continúan pendientes los requisitos de base y concurrencia documentados.
+
+## Resultado consolidado y condiciones de publicación — 18/12/2026
+
+La ejecución conjunta posterior a las correcciones finalizó con 151 pruebas aprobadas, cero fallidas y cero omitidas (salida del ejecutor observada en esta conversación). Incluyó receptor firmado, SQL PGlite, confirmación exacta, contacto sin domicilio, convivencia con turno, rollback de domicilio/orden, unicidad experimental, recuperación CRM, listados y preflight. El log temporal ya no está disponible; no se presenta como artefacto persistido. La evidencia no incluye concurrencia PostgreSQL multiconexión ni iPhone/WhatsApp real.
+
+La consulta de catálogos de producción volvió a confirmar: falta SELECT de service_role en clientes.telefono_alternativo y faltan ambas RPC de domicilio. La RPC existente laso_confirmar_cliente es invoker y no ejecutable por anon/authenticated. No se aplicaron DDL ni permisos.
+
+Para habilitar la candidata siguen siendo necesarios, en este orden:
+1. Resolver la política de teléfono compartido sin imponer la propuesta global experimental al CRM por sorpresa.
+2. Ejecutar el arnés tests/concurrencia/contactos.test.mjs en un entorno autorizado con sockets Unix, con doble confirmación, competencia CRM/Laso y revocación. No cambiar sus aserciones ni usar producción como sustituto.
+3. Revisar el paquete SQL compatible con esa decisión, sus privilegios mínimos y reversión; instalar únicamente por la vía normal autorizada y comprobar el preflight.
+4. Publicar el receptor correspondiente, verificar versión/hash y luego distinguir verificación técnica de prueba real privada.
+
+Las 151 pruebas no autorizan saltar estas condiciones. No hace falta volver a pedir el permiso de Caja ni tocar Meta, número comercial o credenciales. Este resultado corresponde a la candidata de la rama feat/contacto-sin-domicilio-20261212 en 0dfaa5549f5a818fc16224b0c6d062867daf3e33, no al código activo de producción.
