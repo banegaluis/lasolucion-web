@@ -81,6 +81,21 @@ test('alta con turno pendiente por receptor firmado y transcripción sintética'
    await http('CONFIRMAR ALTA '+alta.codigo);assert.equal(confirmaciones,antes+2);
    assert.match(replies.at(-1),/Cliente guardado/);assert.deepEqual(sesion,copia);
   }
+  for(const audio of [false,true]){
+   await http('Laso, cargame a Rita Prueba, teléfono 3510000123');
+   const codigo=alta.codigo,antes=confirmaciones;
+   await http('Cancelar alta',{audio});assert.match(replies.at(-1),/Descarté el alta/);
+   assert.equal(alta.datos.cancelado,true);assert.deepEqual(sesion,copia);
+   const cancelada=structuredClone(alta);
+   await http('CONFIRMAR ALTA '+codigo);assert.match(replies.at(-1),/No tengo un alta/);
+   assert.equal(confirmaciones,antes);assert.deepEqual(alta,cancelada);
+   await http('Cancelar alta');assert.match(replies.at(-1),/No hay un alta/);
+   assert.deepEqual(alta,cancelada);assert.deepEqual(sesion,copia);
+   await http('Crear cliente');assert.equal(alta.datos.cancelado,undefined);
+   assert.equal(alta.datos.nombre,undefined);assert.equal(alta.datos.telefono,undefined);
+   await http('CONFIRMAR ALTA '+codigo);assert.equal(confirmaciones,antes);
+   assert.deepEqual(sesion,copia);
+  }
   const n=replies.length;
   assert.equal((await http('Crear cliente',{firma:false})).status,403);
   await http('Crear cliente',{from:'5493510000000'});
