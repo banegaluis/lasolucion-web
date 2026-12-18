@@ -95,7 +95,8 @@ export async function gestionarCliente(c,m,p,texto,rest){
  if(p.tipo==='confirmar'||p.tipo==='asentir'){
   if(m.tipo!=='texto')return 'Para guardar al cliente, escribí CONFIRMAR ALTA en texto.';
   if(!b)return 'No tengo un alta de cliente pendiente vigente. Escribí Crear cliente.';
-  if(!b.datos.listo)return preguntas[siguienteDatoAlta(b.datos)]||'Faltan datos.';
+  const faltante=siguienteDatoAlta(b.datos);
+  if(b.datos.listo!==true||faltante)return preguntas[faltante]||'Faltan datos.';
   if(p.tipo==='asentir')return 'Para guardar solo al cliente de este resumen, escribí CONFIRMAR ALTA '+b.codigo+'. El turno requiere su propia confirmación.';
   if(p.codigo!==b.codigo)return 'El código no corresponde al resumen vigente. Revisá el último resumen antes de confirmar.';
   const retomar=await agendaActiva(c,m,rest);
