@@ -85,3 +85,9 @@ Para habilitar la candidata siguen siendo necesarios, en este orden:
 4. Publicar el receptor correspondiente, verificar versión/hash y luego distinguir verificación técnica de prueba real privada.
 
 Las 151 pruebas no autorizan saltar estas condiciones. No hace falta volver a pedir el permiso de Caja ni tocar Meta, número comercial o credenciales. Este resultado corresponde a la candidata de la rama feat/contacto-sin-domicilio-20261212 en 0dfaa5549f5a818fc16224b0c6d062867daf3e33, no al código activo de producción.
+
+## Auditoría complementaria de RLS — 18/12/2026
+
+Consulta exclusiva de catálogos de producción: bot_borradores, laso_altas_pendientes, laso_listas y laso_listas_historial tienen RLS habilitado, no forzado. anon no tiene SELECT ni INSERT de tabla en ninguna. authenticated no tiene INSERT en ellas; tampoco SELECT en altas pendientes. En listas/historial la política SELECT exige perfil_id=auth.uid() y perfil administrador activo con estado activo. bot_borradores limita SELECT por is_admin(). No se leyeron registros ni se alteraron permisos. RLS no forzado no constituye por sí solo un hallazgo: propietarios y roles con BYPASSRLS requieren análisis separado.
+
+Se ejecutó memoria.test.mjs: 43 pruebas aprobadas, cero fallidas/omitidas, sobre snapshots y propuesta en PGlite con datos sintéticos, incluyendo deduplicación, rollback, aislamiento de propietario/rol y bloqueo de escritura. No acredita que la propuesta esté instalada ni activa, ni sustituye concurrencia real. No se activó memoria, exportó historial o desplegó código. La prioridad alta→turno y sus bloqueos de publicación permanecen.
