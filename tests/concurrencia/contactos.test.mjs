@@ -10,6 +10,8 @@ import pg from 'pg';
 // Cluster efímero propio, socket privado; no acepta DATABASE_URL ni accede a Supabase.
 test('concurrencia de contactos CRM y Laso en PostgreSQL local',async t=>{
  const propuesta=process.env.LASO_TEST_UNICIDAD_PROPUESTA==='1';
+ const coordinada=process.env.LASO_TEST_COORDINACION_PROPUESTA==='1';
+ assert.ok(!(propuesta&&coordinada),'Elegir una sola propuesta: unicidad o coordinación');
  const root=await mkdtemp(join(tmpdir(),'laso-pg-'));
  const pkg=dirname(dirname(fileURLToPath(import.meta.resolve('@embedded-postgres/linux-x64'))));
  const native=join(pkg,'native');
@@ -26,6 +28,7 @@ test('concurrencia de contactos CRM y Laso en PostgreSQL local',async t=>{
   await admin.query(await readFile(new URL('./contactos-esquema.sql',import.meta.url),'utf8'));
   await admin.query(await readFile(new URL('../../experimental/contactos/confirmar-cliente-sin-domicilio.sql',import.meta.url),'utf8'));
   if(propuesta)await admin.query(await readFile(new URL('../../experimental/contactos/telefonos-unicos-propuesta.sql',import.meta.url),'utf8'));
+  if(coordinada)await admin.query(await readFile(new URL('../../experimental/contactos/escrituras-coordinadas-propuesta.sql',import.meta.url),'utf8'));
   const acceso='00000000-0000-0000-0000-000000000001',perfil='00000000-0000-0000-0000-000000000002';
   async function preparar(){
    await admin.query('truncate '+(propuesta?'laso_contactos_unicos.telefonos,':'')+'direcciones_clientes,clientes,ordenes,bot_borradores,laso_altas_pendientes;update acceso set activo=true');
@@ -51,15 +54,15 @@ test('concurrencia de contactos CRM y Laso en PostgreSQL local',async t=>{
   await t.test('insert del CRM sin commit y confirmación Laso no duplican teléfono',async()=>{
    await preparar();await a.query('begin');
    await a.query("insert into clientes(nombre,apellido,telefono_principal) values('Persona','CRM','+54 9 3510000123')");
-   // Capturar resolución/error antes de liberar CRM: con restricción única debe esperar.
+   // Capturar resolución/error antes de liberar CRM: ambas propuestas deben esperar.
    const pendiente=confirmar(b).then(value=>({value}),error=>({error}));
    try{await esperarBloqueo('confirmacion-b');}finally{await a.query('commit');}
    const resultado=await pendiente;
-   if(propuesta)assert.deepEqual(resultado.value,{estado:'cliente_existente'});
+   if(propuesta||coordinada)assert.deepEqual(resultado.value,{estado:'cliente_existente'});
    else assert.ok(resultado.error?.code==='23505'||resultado.value?.estado==='cliente_existente');
    assert.equal(await contar(),1);
   });
-  if(propuesta){
+  if(propuesta||coordinada){
    await t.test('rollback del CRM libera el teléfono para el alta de Laso',async()=>{
     await preparar();await a.query('begin');
     await a.query("insert into clientes(nombre,apellido,telefono_principal) values('Persona','CRM','+54 9 3510000123')");
@@ -68,15 +71,26 @@ test('concurrencia de contactos CRM y Laso en PostgreSQL local',async t=>{
     const resultado=await pendiente;assert.equal(resultado.value?.estado,'registrado');
     assert.equal(await contar(),1);assert.deepEqual(await confirmar(b),resultado.value);
    });
-   await t.test('alta de Laso sin commit bloquea duplicado desde CRM',async()=>{
+   await t.test(coordinada?'CRM espera a Laso y conserva posibilidad de teléfono compartido':'alta de Laso sin commit bloquea duplicado desde CRM',async()=>{
     await preparar();await a.query('begin');const primero=await confirmar(a);
     const pendiente=b.query("insert into clientes(nombre,apellido,telefono_alternativo) values('Persona','CRM','+54 9 3510000123')").then(value=>({value}),error=>({error}));
     try{await esperarBloqueo('confirmacion-b');}finally{await a.query('commit');}
     const resultado=await pendiente;assert.equal(primero.estado,'registrado');
-    assert.equal(resultado.error?.code,'23505');assert.equal(resultado.error?.constraint,'laso_contacto_telefono_unico');
-    assert.equal(await contar(),1);assert.deepEqual(await confirmar(b),primero);
+    if(coordinada){assert.equal(resultado.error,undefined);assert.equal(await contar(),2);}
+    else {assert.equal(resultado.error?.code,'23505');assert.equal(resultado.error?.constraint,'laso_contacto_telefono_unico');assert.equal(await contar(),1);}
+    assert.deepEqual(await confirmar(b),primero);
    });
   }
+  if(coordinada)await t.test('cambio de teléfono alternativo desde CRM se reconsulta tras esperar',async()=>{
+   await preparar();
+   const id=(await admin.query("insert into clientes(nombre,apellido,telefono_principal) values('Persona','CRM','3510000124') returning id")).rows[0].id;
+   await a.query('begin');
+   await a.query("update clientes set telefono_alternativo='+54 9 3510000123' where id=$1",[id]);
+   const pendiente=confirmar(b).then(value=>({value}),error=>({error}));
+   try{await esperarBloqueo('confirmacion-b');}finally{await a.query('commit');}
+   const resultado=await pendiente;assert.deepEqual(resultado.value,{estado:'cliente_existente'});
+   assert.equal(await contar(),1);
+  });
   await t.test('revocar acceso durante espera impide el alta',async()=>{
    await preparar();await a.query("begin;select pg_advisory_xact_lock(hashtext('laso_turno'),0)");
    const pendiente=confirmar(b);await esperarBloqueo('confirmacion-b');await admin.query('update acceso set activo=false');await a.query('commit');

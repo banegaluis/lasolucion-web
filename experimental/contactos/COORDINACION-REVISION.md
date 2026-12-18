@@ -28,4 +28,14 @@ Ejecutar en un entorno autorizado multiconexión: CRM primero con commit/rollbac
 
 La carrera de revisión del borrador del receptor sigue pendiente y no se resuelve con este trigger. Siguen pendientes las RPC de domicilio y el permiso mínimo de lectura del teléfono alternativo. No se reintentó ni eludió el bloqueo del entorno a sockets PostgreSQL.
 
+## Arnés multiconexión preparado
+
+El arnés `tests/concurrencia/contactos.test.mjs` admite ahora `LASO_TEST_COORDINACION_PROPUESTA=1`, excluyente con `LASO_TEST_UNICIDAD_PROPUESTA=1`. Continúa creando únicamente su propio clúster efímero con socket privado; no acepta una URL de base externa ni conecta a Supabase.
+
+Comando para el entorno de desarrollo autorizado con dependencias instaladas y sockets permitidos: `LASO_TEST_COORDINACION_PROPUESTA=1 node --test tests/concurrencia/contactos.test.mjs`.
+
+Casos preparados: doble confirmación; CRM primero con commit; CRM primero con rollback; Laso primero y posterior teléfono compartido permitido por CRM; actualización del teléfono alternativo por CRM mientras Laso espera; revocación durante espera. El caso CRM posterior espera dos clientes porque mantiene la regla actual del CRM; no debe confundirse con una garantía de unicidad global.
+
+Validación realizada: sintaxis Node correcta, rechazo comprobado de ambas opciones simultáneas antes de iniciar PostgreSQL y seis pruebas PGlite de compatibilidad/reversión nuevamente pasadas. **Los seis escenarios multiconexión no se ejecutaron en este entorno** por el bloqueo de sockets ya observado. No se contabilizan como pasados ni omitidos por un test runner. No se habilitó producción.
+
 Reversión preparada en `escrituras-coordinadas-reversion.sql`, probada solo en el fixture. No hubo cambios en producción ni mensajes. Metadatos del 18/12: whatsapp-interno v64 ACTIVE, hash ea3fe0dd7839266482745beadc2316d1d253753aaa093462153c165924c65200. Rama remota de partida 3c101e909dfbf5571d134a17e5d23a248b3194ef. WhatsApp real y Safari/iPhone permanecen sin verificar.
