@@ -55,6 +55,30 @@ test('confirmación de contacto sin domicilio en PostgreSQL aislado',async t=>{
    assert.equal((await confirmar()).estado,'confirmacion_invalida');assert.equal((await contar()).clientes,0);
   }
  });
+ await t.test('borrador nulo, infinito o vencido durante la transacción no guarda',async()=>{
+  for(const fecha of ['NULL',"'infinity'::timestamptz","'-infinity'::timestamptz"]){
+   await preparar();await db.exec('update laso_altas_pendientes set creado='+fecha);
+   assert.equal((await confirmar()).estado,'vencido');assert.equal((await contar()).clientes,0);
+  }
+  await preparar();await db.exec('begin');
+  try{
+   await db.exec("update laso_altas_pendientes set creado=now()-interval '30 minutes'+interval '10 milliseconds';select pg_sleep(0.1)");
+   assert.equal((await confirmar()).estado,'vencido');assert.equal((await contar()).clientes,0);
+  }finally{await db.exec('rollback');}
+ });
+ await t.test('confirmación vencida durante revalidación no escribe',async()=>{
+  await preparar();await db.exec('begin');
+  try{
+   await db.exec(`create sequence llamadas_espera;
+    create or replace function bot_autorizar(text,text,integer) returns table(acceso_id uuid,perfil_id uuid,version int) language plpgsql as $$begin
+     if nextval('public.llamadas_espera')=2 then perform pg_sleep(1.1); end if;
+     return query select '${a}'::uuid,'${p}'::uuid,1;
+    end $$;
+    update bot_borradores set recibido_en=clock_timestamp()-interval '30 minutes'+interval '1 second';
+    update laso_altas_pendientes set creado=clock_timestamp()-interval '30 minutes'+interval '500 milliseconds';`);
+   assert.equal((await confirmar()).estado,'confirmacion_invalida');assert.equal((await contar()).clientes,0);
+  }finally{await db.exec('rollback');}
+ });
  await t.test('código anterior, audio, cancelación y permiso revocado no guardan',async()=>{
   for(const cambio of ["update bot_borradores set texto='CONFIRMAR ALTA 00000000'","update bot_borradores set tipo='audio'","update laso_altas_pendientes set datos=datos||'{\"cancelado\":true}'","update acceso set activo=false"]){
    await preparar();await db.exec(cambio);assert.notEqual((await confirmar()).estado,'registrado');assert.equal((await contar()).clientes,0);

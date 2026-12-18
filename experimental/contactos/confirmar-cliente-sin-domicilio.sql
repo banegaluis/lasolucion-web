@@ -22,7 +22,7 @@ CREATE OR REPLACE FUNCTION public.laso_confirmar_cliente(p_numero text, p_versio
  LANGUAGE plpgsql
  SET search_path TO ''
 AS $function$
-declare b public.laso_altas_pendientes%rowtype; a record; vigente record; d jsonb; cid uuid; telefono text; e record; sin_domicilio boolean; conflicto text; esquema_conflicto text;
+declare b public.laso_altas_pendientes%rowtype; a record; vigente record; d jsonb; cid uuid; telefono text; e record; sin_domicilio boolean; conflicto text; esquema_conflicto text; verificado_en timestamptz;
 begin
  if p_numero is distinct from '+5493512143961' then return jsonb_build_object('estado','denegado'); end if;
  select * into a from public.bot_autorizar(p_numero,'agenda.registrar',p_version);
@@ -37,7 +37,11 @@ begin
  select * into vigente from public.bot_autorizar(p_numero,'agenda.registrar',p_version);
  if vigente.acceso_id is distinct from a.acceso_id or vigente.perfil_id is distinct from a.perfil_id or vigente.version is distinct from a.version then return jsonb_build_object('estado','denegado'); end if;
  select * into b from public.laso_altas_pendientes where acceso_id=a.acceso_id and perfil_id=a.perfil_id and version_acceso=a.version order by creado desc,id desc limit 1 for update;
- if not found or b.datos->>'solo_cliente' is distinct from 'true' or b.creado>e.recibido_en or b.creado<now()-interval '30 minutes' then return jsonb_build_object('estado','vencido'); end if;
+ if not found then return jsonb_build_object('estado','vencido'); end if;
+ -- La espera por bloqueos no extiende la vigencia. now() queda fijo al iniciar la transacción.
+ verificado_en:=clock_timestamp();
+ if e.recibido_en<verificado_en-interval '30 minutes' then return jsonb_build_object('estado','confirmacion_invalida'); end if;
+ if b.datos->>'solo_cliente' is distinct from 'true' or b.creado is null or not isfinite(b.creado) or b.creado>e.recibido_en or b.creado<verificado_en-interval '30 minutes' then return jsonb_build_object('estado','vencido'); end if;
  if lower(btrim(e.texto)) is distinct from 'confirmar alta '||b.codigo then return jsonb_build_object('estado','confirmacion_invalida'); end if;
  if b.cliente_id is not null then return jsonb_build_object('estado','registrado','cliente_id',b.cliente_id); end if;
  d:=b.datos;
