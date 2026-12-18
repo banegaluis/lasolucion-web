@@ -75,9 +75,9 @@ export async function respuestaAltaPendiente(c,m,texto,rest){
  if(campo==='seleccion'){
   const opcion=/^[1-5]$/.test(texto.trim())?Number(texto.trim()):0;
   if(!opcion||opcion>b.datos.opciones_telefono.length)return {tipo:'seleccion_invalida'};
-  return {tipo:'respuesta',base:b.datos,texto:'telefono: '+b.datos.opciones_telefono[opcion-1]};
+  return {tipo:'respuesta',codigoBase:b.codigo,texto:'telefono: '+b.datos.opciones_telefono[opcion-1]};
  }
- return {tipo:'respuesta',base:b.datos,texto:campo+': '+texto.trim()};
+ return {tipo:'respuesta',codigoBase:b.codigo,texto:campo+': '+texto.trim()};
 }
 export async function gestionarCliente(c,m,p,texto,rest){
  if(p.tipo==='seleccion_invalida')return 'Elegí el número de una de las opciones del último mensaje.';
@@ -105,7 +105,8 @@ export async function gestionarCliente(c,m,p,texto,rest){
  // El alta explícita es independiente: no cancela ni modifica la sesión de agenda.
  if(p.tipo==='nuevo')await agendaActiva(c,m,rest); // Fallar cerrado si no se puede leer el contexto.
  if(p.tipo!=='nuevo'&&!b)return p.tipo==='cancelar'?'No hay un alta pendiente.':null;
- const base=p.datosContacto||(p.tipo==='respuesta'?p.base:b?.datos||{});
+ if(p.tipo==='respuesta'&&(!p.codigoBase||p.codigoBase!==b.codigo))return 'El alta cambió mientras procesaba tu respuesta. Conservé el último resumen. Respondé al último dato solicitado; no guardé al cliente.';
+ const base=p.datosContacto||b?.datos||{};
  const {datos:d}=extraerAlta(p.tipo==='respuesta'?p.texto:p.tipo==='nuevo'?(p.nombreInicial?'nombre: '+p.nombreInicial:''):texto,base);
  if(p.tipo==='cancelar'){d.cancelado=true;d.listo=false;d.pregunta=null;}
  const codigo=crypto.randomUUID().replace(/-/g,'').slice(0,8);
