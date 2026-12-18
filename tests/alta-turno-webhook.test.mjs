@@ -34,21 +34,29 @@ test('alta con turno pendiente por receptor firmado y transcripción sintética'
  }
  try{
   await import('../supabase/releases/consulta-carpeta/index.js');
-  for(const audio of [false,true]){
+  for(const inicio of ['Laso, cargame un cliente nuevo','Crear cliente','Laso crear cliente','Dame de alta un cliente'])for(const audio of [false,true]){
    alta=null;const antes=confirmaciones;
-   await http('Laso, cargame un cliente nuevo',{audio});assert.match(replies.at(-1),/nombre y apellido/);
+   await http(inicio,{audio});assert.match(replies.at(-1),/nombre y apellido/);
    const vacia=structuredClone(alta);
    await http('sí',{audio});assert.match(replies.at(-1),/nombre y apellido|en texto/);assert.deepEqual(alta,vacia);
    await http('Rita Prueba',{audio});assert.match(replies.at(-1),/teléfono/);
    await http('3510000123',{audio});assert.match(replies.at(-1),/CONFIRMAR ALTA/);
    assert.equal(confirmaciones,antes);assert.deepEqual(sesion,copia);
+   assert.equal(alta.datos.domicilio_pendiente,true);
+   assert.match(replies.at(-1),/Dirección: pendiente/);
+   const codigoAnterior=alta.codigo;
+   await http('teléfono: 3510000124',{audio});
+   assert.equal(alta.datos.telefono,'3510000124');assert.equal(alta.datos.nombre,'Rita');
+   assert.notEqual(alta.codigo,codigoAnterior);
+   await http('CONFIRMAR ALTA '+codigoAnterior);assert.equal(confirmaciones,antes);
+   assert.match(replies.at(-1),/resumen vigente/);
    const resumen=structuredClone(alta);
    for(const texto of ['sí','confirmo','CONFIRMAR ALTA']){
     await http(texto,{audio});assert.match(replies.at(-1),/CONFIRMAR ALTA/);
     assert.deepEqual(alta,resumen);assert.deepEqual(sesion,copia);assert.equal(confirmaciones,antes);
    }
    await http('CONFIRMAR ALTA '+alta.codigo,{audio:true});assert.equal(confirmaciones,antes);
-   const id='wamid.confirmacion.'+audio;
+   const id='wamid.confirmacion.'+(++seq);
    await http('CONFIRMAR ALTA '+alta.codigo,{id});assert.equal(confirmaciones,antes+1);
    assert.match(replies.at(-1),/cliente: Rita Prueba/);assert.match(replies.at(-1),/propia confirmación/);
    await http('CONFIRMAR ALTA '+alta.codigo,{id});assert.equal(confirmaciones,antes+1);

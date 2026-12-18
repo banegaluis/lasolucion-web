@@ -106,7 +106,8 @@ export async function gestionarCliente(c,m,p,texto,rest){
  if(p.tipo==='nuevo')await agendaActiva(c,m,rest); // Fallar cerrado si no se puede leer el contexto.
  if(p.tipo!=='nuevo'&&!b)return p.tipo==='cancelar'?'No hay un alta pendiente.':null;
  if(p.tipo==='respuesta'&&(!p.codigoBase||p.codigoBase!==b.codigo))return 'El alta cambió mientras procesaba tu respuesta. Conservé el último resumen. Respondé al último dato solicitado; no guardé al cliente.';
- const base=p.datosContacto||b?.datos||{};
+ // Toda alta nueva comparte el flujo mínimo; los borradores anteriores conservan sus campos.
+ const base=p.tipo==='nuevo'?{domicilio_pendiente:true,...p.datosContacto}:b?.datos||{};
  const {datos:d}=extraerAlta(p.tipo==='respuesta'?p.texto:p.tipo==='nuevo'?(p.nombreInicial?'nombre: '+p.nombreInicial:''):texto,base);
  if(p.tipo==='cancelar'){d.cancelado=true;d.listo=false;d.pregunta=null;}
  const codigo=crypto.randomUUID().replace(/-/g,'').slice(0,8);

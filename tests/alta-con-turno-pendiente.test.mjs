@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {gestionarCliente,respuestaAltaPendiente} from '../supabase/releases/consulta-carpeta/clientes-alta.mjs';
+import {gestionarCliente,respuestaAltaPendiente,tipoCliente} from '../supabase/releases/consulta-carpeta/clientes-alta.mjs';
 
 import {conversarTurno,reabrirDatoTurno} from '../supabase/releases/consulta-carpeta/turnos-conversacion.mjs';
 
@@ -24,7 +24,7 @@ test('alta independiente conserva el borrador de turno sin confirmarlo',async t=
  };
  try{
   await t.test('iniciar alta no exige cancelar el turno',async()=>{
-   const r=await gestionarCliente(c,m,{tipo:'nuevo',datosContacto:{domicilio_pendiente:true}},'Crear cliente',rest);
+   const r=await gestionarCliente(c,m,tipoCliente('Crear cliente'),'Crear cliente',rest);
    assert.match(r,/nombre y apellido/);assert.doesNotMatch(r,/Cancelar/);assert.equal(confirmaciones,0);
   });
   await t.test('respuestas naturales completan alta sin modificar fecha, hora o trabajo',async()=>{
