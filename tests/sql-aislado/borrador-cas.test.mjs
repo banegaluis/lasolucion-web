@@ -17,6 +17,33 @@ test('CAS experimental de borradores; ejecución secuencial aislada',async t=>{
    'select laso_reemplazar_borrador_cliente(numero,1,$1,$2,$3,$4,$5) r from bot_accesos',
    [id,base,nueva,JSON.stringify(d),codigo])).rows[0].r;
   const limpiar=()=>db.exec('truncate bot_borradores,laso_altas_pendientes;update acceso set activo=true');
+  await t.test('service_role necesita permisos de bloqueo e inserción; no modifica accesos ni clientes',async()=>{
+   await limpiar();await evento('uno');await evento('dos');
+   // Concesiones exclusivamente locales. No reproducen RLS ni BYPASSRLS de producción.
+   await db.exec(`grant select on acceso,bot_accesos,perfiles,bot_borradores,laso_altas_pendientes to service_role;
+    grant insert(evento_id,acceso_id,perfil_id,version_acceso,datos,codigo,creado) on laso_altas_pendientes to service_role;
+    set role service_role`);
+   try{await assert.rejects(guardar('uno'),e=>e.code==='42501');}finally{await db.exec('reset role');}
+   assert.equal((await db.query('select count(*)::int n from laso_altas_pendientes')).rows[0].n,0);
+   // PostgreSQL exige algún UPDATE para SELECT ... FOR SHARE/UPDATE, aun sin UPDATE real.
+   await db.exec(`grant update(updated_at) on bot_accesos to service_role;
+    grant update(id) on perfiles to service_role;
+    grant update(cliente_id) on laso_altas_pendientes to service_role;set role service_role`);
+   let primera;
+   try{
+    primera=await guardar('uno');assert.equal(primera.estado,'preparado');
+    assert.deepEqual(await guardar('uno'),primera);
+    await assert.rejects(db.exec("update bot_accesos set numero='ajeno'"),e=>e.code==='42501');
+    await assert.rejects(db.exec("update laso_altas_pendientes set datos='{}'"),e=>e.code==='42501');
+    await assert.rejects(db.exec('delete from laso_altas_pendientes'),e=>e.code==='42501');
+    await assert.rejects(db.exec("insert into clientes(nombre) values('No autorizado')"),e=>e.code==='42501');
+   }finally{await db.exec('reset role');}
+   const antes=(await db.query('select * from laso_altas_pendientes')).rows;
+   await db.exec('revoke insert(evento_id,acceso_id,perfil_id,version_acceso,datos,codigo,creado) on laso_altas_pendientes from service_role;set role service_role');
+   try{await assert.rejects(guardar('dos',primera.id,false,{...datos,telefono:'3510000123'},'abcdef02'),e=>e.code==='42501');}finally{await db.exec('reset role');}
+   assert.deepEqual((await db.query('select * from laso_altas_pendientes')).rows,antes);
+   assert.equal((await db.query('select count(*)::int n from clientes')).rows[0].n,0);
+  });
   await t.test('mismo evento y contenido es idempotente; contenido distinto se rechaza',async()=>{
    await limpiar();await evento('uno');const r=await guardar('uno');assert.equal(r.estado,'preparado');
    assert.deepEqual(await guardar('uno'),r);
