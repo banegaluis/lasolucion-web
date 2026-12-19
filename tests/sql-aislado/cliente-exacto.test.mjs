@@ -30,6 +30,10 @@ test('cliente independiente con confirmación exacta en SQL aislado',async t=>{
  await db.query("insert into bot_accesos values($1,$2,'+5493512143961',true,ARRAY['agenda.registrar'],1)",[acceso,perfil]);
  for(const f of ['turno-desplegado.sql','../../supabase/propuestas/agenda-conversacional.sql','../../supabase/propuestas/agenda-inicio-atomico.sql']) await db.exec(await readFile(new URL(f,import.meta.url),'utf8'));
  if(process.env.LASO_CONTACTO_CANDIDATO==='1')for(const f of ['../../experimental/contactos/turno-domicilio-atomico.sql','../../experimental/contactos/preparar-domicilio-sesion.sql'])await db.exec(await readFile(new URL(f,import.meta.url),'utf8'));
+ if(process.env.LASO_CONTACTO_CANDIDATO==='1'){
+  await db.exec('alter table laso_altas_pendientes add column evento_id text not null default gen_random_uuid()::text unique;alter table laso_altas_pendientes add unique(codigo)');
+  await db.exec(await readFile(new URL('../../experimental/contactos/borrador-cas-propuesta.sql',import.meta.url),'utf8'));
+ }
  async function preparar(){
   if(process.env.LASO_CONTACTO_CANDIDATO==='1')await db.exec('truncate laso_contactos_privado.turnos_domicilio');
   await db.exec('truncate laso_agenda_privada.sesiones,laso_agenda_privada.eventos,laso_agenda_privada.codigos,laso_agenda_privada.inicios,laso_turnos_confirmacion');
@@ -117,8 +121,10 @@ test('cliente independiente con confirmación exacta en SQL aislado',async t=>{
     const old=await db.query('select 1 from bot_borradores where evento_id=$1',[q.evento_id]);if(old.rows.length)return Response.json([]);
     await db.query('insert into bot_borradores(evento_id,acceso_id,perfil_id,version_acceso,numero,tipo,texto) values($1,$2,$3,$4,$5,$6,$7)',[q.evento_id,q.acceso_id,q.perfil_id,q.version_acceso,q.numero,q.tipo,q.texto]);return Response.json([q]);
    }
+   if(u.pathname.endsWith('/rpc/laso_reemplazar_borrador_cliente'))return Response.json((await db.query('select laso_reemplazar_borrador_cliente($1,$2,$3,$4,$5,$6,$7) r',[q.p_numero,q.p_version,q.p_evento,q.p_base,q.p_nueva,JSON.stringify(q.p_datos),q.p_codigo])).rows[0].r);
    if(u.pathname.endsWith('/laso_altas_pendientes')){
     if(options.method==='POST'){
+     assert.notEqual(process.env.LASO_CONTACTO_CANDIDATO,'1','Candidata debe usar RPC CAS');
      await db.query('insert into laso_altas_pendientes(codigo,acceso_id,perfil_id,version_acceso,datos) values($1,$2,$3,$4,$5)',[q.codigo,q.acceso_id,q.perfil_id,q.version_acceso,q.datos]);return new Response(null,{status:201});
     }
     assert.equal(u.searchParams.get('acceso_id'),'eq.'+acceso);assert.equal(u.searchParams.get('perfil_id'),'eq.'+perfil);

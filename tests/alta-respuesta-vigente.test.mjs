@@ -4,10 +4,10 @@ import {respuestaAltaPendiente,gestionarCliente} from '../supabase/releases/cons
 
 test('respuesta libre se aplica únicamente al borrador que originó la pregunta',async()=>{
  const anterior=globalThis.fetch;let escrituras=0;
- let b={codigo:'abcdef12',creado:new Date().toISOString(),datos:{solo_cliente:true,guiada:true,domicilio_pendiente:true,nombre:'Rita',apellido:'Prueba',pregunta:'telefono',listo:false}};
+ let b={id:crypto.randomUUID(),codigo:'abcdef12',creado:new Date().toISOString(),datos:{solo_cliente:true,guiada:true,domicilio_pendiente:true,nombre:'Rita',apellido:'Prueba',pregunta:'telefono',listo:false}};
  globalThis.fetch=async()=>Response.json([b]);
  const c={supabaseUrl:'https://local.invalid',role:'local'},m={tipo:'texto',acceso_id:'a',perfil_id:'p',version_acceso:1};
- const rest=async(c,r,p)=>{assert.equal(r,'laso_altas_pendientes');escrituras++;return null;};
+ const rest=async(c,r,p)=>{assert.equal(r,'rpc/laso_reemplazar_borrador_cliente');assert.equal(p.p_base,b.id);escrituras++;return {estado:'preparado',id:crypto.randomUUID(),codigo:p.p_codigo};};
  try{
   const respuesta=await respuestaAltaPendiente(c,m,'3510000123',rest);
   assert.equal(respuesta.codigoBase,'abcdef12');assert.equal(respuesta.base,undefined);

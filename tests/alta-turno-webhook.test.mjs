@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 test('alta con turno pendiente por receptor firmado y transcripción sintética',async()=>{
  const original={fetch:globalThis.fetch,Deno:globalThis.Deno,info:console.info,warn:console.warn};
  let alta=null,confirmaciones=0,resultadoAlta='registrado';const sesion={campos:{fecha:'2026-12-19',inicio:'10:00',fin:'11:00',trabajo:'Revisar calefón'},duracionMin:60};const copia=structuredClone(sesion);
- let handler,transcripcion='',permitido=true,seq=0;const eventos=new Set(),replies=[],rutas=[];let cambioTrasBorrador=null,version=1;
+ let handler,transcripcion='',permitido=true,seq=0;const eventos=new Set(),replies=[],rutas=[];let cambioTrasBorrador=null,version=1,estadoBorrador=null;
  const env={WHATSAPP_BOT_MODO:'interno',WHATSAPP_APP_SECRET:'sintetica',WHATSAPP_VERIFY_TOKEN:'local',WHATSAPP_PHONE_NUMBER_ID:'1431267843408523',SUPABASE_URL:'https://local.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'local',WHATSAPP_ACCESS_TOKEN:'local',GROQ_API_KEY:'local'};
  globalThis.Deno={env:{get:k=>env[k]},serve:h=>handler=h};console.info=console.warn=()=>{};
  globalThis.fetch=async(url,opts={})=>{
@@ -20,13 +20,17 @@ test('alta con turno pendiente por receptor firmado y transcripción sintética'
   if(u.pathname.endsWith('/bot_borradores')){if(eventos.has(q.evento_id))return Response.json([]);eventos.add(q.evento_id);return Response.json([q]);}
   if(u.pathname.endsWith('/rpc/laso_agenda_conversar')){assert.equal(q.p_accion,'leer');return Response.json({estado:'ok',revision:1,sesion});}
   if(u.pathname.endsWith('/laso_altas_pendientes')){
-   if(opts.method==='POST'){
-    alta={...q,creado:new Date().toISOString()};
-    if(cambioTrasBorrador==='revocar')permitido=false;
-    if(cambioTrasBorrador==='version')version++;
-    return new Response(null,{status:201});
-   }
+   assert.notEqual(opts.method,'POST','El receptor no debe insertar borradores directamente');
    return Response.json(alta?[alta]:[]);
+  }
+  if(u.pathname.endsWith('/rpc/laso_reemplazar_borrador_cliente')){
+   assert.equal(q.p_base,alta?.id||null);
+   if(estadoBorrador==='fallo')return Response.json({error:'local'},{status:503});
+   if(estadoBorrador)return Response.json({estado:estadoBorrador});
+   alta={id:crypto.randomUUID(),datos:q.p_datos,codigo:q.p_codigo,version_acceso:version,creado:new Date().toISOString()};
+   if(cambioTrasBorrador==='revocar')permitido=false;
+   if(cambioTrasBorrador==='version')version++;
+   return Response.json({estado:'preparado',id:alta.id,codigo:alta.codigo});
   }
   if(u.pathname.endsWith('/rpc/laso_confirmar_cliente')){confirmaciones++;return Response.json({estado:resultadoAlta,...(resultadoAlta==='registrado'?{cliente_id:'sintetico'}:{})});}
   throw Error('Ruta de negocio inesperada '+u.pathname);
@@ -66,6 +70,17 @@ test('alta con turno pendiente por receptor firmado y transcripción sintética'
    assert.match(replies.at(-1),/cliente: Rita Prueba/);assert.match(replies.at(-1),/propia confirmación/);
    await http('CONFIRMAR ALTA '+alta.codigo,{id});assert.equal(confirmaciones,antes+1);
    assert.deepEqual(sesion,copia);
+  }
+  // Un conflicto o una RPC ausente/fallida no publican un nuevo código ni cancelan el alta.
+  for(const estado of ['reemplazado','vencido','denegado','evento_reutilizado','fallo']){
+   await http('Laso, cargame a Rita Prueba, teléfono 3510000123');
+   const antes=structuredClone(alta),n=confirmaciones;estadoBorrador=estado;
+   await http('teléfono: 3510000124');
+   assert.deepEqual(alta,antes);assert.equal(confirmaciones,n);assert.deepEqual(sesion,copia);
+   assert.doesNotMatch(replies.at(-1),/CONFIRMAR ALTA|Cliente guardado|Cliente pendiente/);
+   await http('Cancelar alta');assert.deepEqual(alta,antes);
+   assert.doesNotMatch(replies.at(-1),/Descarté|CONFIRMAR ALTA/);
+   estadoBorrador=null;
   }
   // Rechazos del CRM no consumen ni reescriben el borrador en el receptor.
   for(const estado of ['cliente_existente','incompleto','vencido','no_autorizado']){
