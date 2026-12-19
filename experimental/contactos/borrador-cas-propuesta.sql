@@ -54,6 +54,10 @@ BEGIN
  -- Evita que el desempate por UUID vuelva vigente al borrador anterior.
  IF b.id IS NOT NULL AND (b.creado IS NULL OR NOT isfinite(b.creado) OR b.creado>=instante)
  THEN RETURN jsonb_build_object('estado','reloj_invalido'); END IF;
+ -- Una petición demorada no puede editar un resumen posterior a su recepción,
+ -- aunque haya leído su UUID al reanudarse. Los reintentos exactos ya se trataron arriba.
+ IF b.id IS NOT NULL AND e.recibido_en<b.creado
+ THEN RETURN jsonb_build_object('estado','reemplazado'); END IF;
  INSERT INTO public.laso_altas_pendientes(evento_id,acceso_id,perfil_id,version_acceso,datos,codigo,creado)
  VALUES(p_evento,a.acceso_id,a.perfil_id,a.version,p_datos,p_codigo,instante) RETURNING id INTO nuevo;
  RETURN jsonb_build_object('estado','preparado','id',nuevo,'codigo',p_codigo);

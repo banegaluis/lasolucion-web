@@ -52,6 +52,14 @@ test('diálogo real y RPC CAS en base sintética; intercalado controlado, no mul
    const ultimo=await cabeza();assert.ok(respuestas.some(s=>s.includes(ultimo.codigo)));
    assert.equal((await db.query('select count(*)::int n from laso_altas_pendientes where evento_id in ($1,$2)',[m1.evento_id,m2.evento_id])).rows[0].n,1);
   });
+  await t.test('respuesta demorada no publica código ni reemplaza el resumen posterior',async()=>{
+   const atrasado=await mensaje('teléfono: 3510000199');
+   await db.query("update bot_borradores set recibido_en=clock_timestamp()-interval '1 minute' where evento_id=$1",[atrasado.evento_id]);
+   const antes=await cabeza();
+   const salida=await gestionarCliente(c,atrasado,{tipo:'completar'},'teléfono: 3510000199',rest);
+   assert.match(salida,/No apliqué este cambio/);assert.doesNotMatch(salida,/CONFIRMAR ALTA/);
+   assert.deepEqual(await cabeza(),antes);
+  });
   await t.test('cancelar conserva datos y alta nueva reemplaza explícitamente la cancelación',async()=>{
    const antes=await cabeza(),m=await mensaje('Cancelar alta');
    assert.match(await gestionarCliente(c,m,{tipo:'cancelar'},'Cancelar alta',rest),/Descarté/);

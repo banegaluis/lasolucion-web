@@ -18,7 +18,7 @@ test('CAS experimental de borradores; ejecución secuencial aislada',async t=>{
    [id,base,nueva,JSON.stringify(d),codigo])).rows[0].r;
   const limpiar=()=>db.exec('truncate bot_borradores,laso_altas_pendientes;update acceso set activo=true');
   await t.test('service_role necesita permisos de bloqueo e inserción; no modifica accesos ni clientes',async()=>{
-   await limpiar();await evento('uno');await evento('dos');
+   await limpiar();await evento('uno');
    // Concesiones exclusivamente locales. No reproducen RLS ni BYPASSRLS de producción.
    await db.exec(`grant select on acceso,bot_accesos,perfiles,bot_borradores,laso_altas_pendientes to service_role;
     grant insert(evento_id,acceso_id,perfil_id,version_acceso,datos,codigo,creado) on laso_altas_pendientes to service_role;
@@ -39,6 +39,7 @@ test('CAS experimental de borradores; ejecución secuencial aislada',async t=>{
     await assert.rejects(db.exec("insert into clientes(nombre) values('No autorizado')"),e=>e.code==='42501');
    }finally{await db.exec('reset role');}
    const antes=(await db.query('select * from laso_altas_pendientes')).rows;
+   await evento('dos');
    await db.exec('revoke insert(evento_id,acceso_id,perfil_id,version_acceso,datos,codigo,creado) on laso_altas_pendientes from service_role;set role service_role');
    try{await assert.rejects(guardar('dos',primera.id,false,{...datos,telefono:'3510000123'},'abcdef02'),e=>e.code==='42501');}finally{await db.exec('reset role');}
    assert.deepEqual((await db.query('select * from laso_altas_pendientes')).rows,antes);
@@ -57,6 +58,19 @@ test('CAS experimental de borradores; ejecución secuencial aislada',async t=>{
    assert.equal((await guardar('tres',r.id,false,{...datos,nombre:'Otra'},'abcdef03')).estado,'reemplazado');
    assert.equal((await guardar('uno')).estado,'reemplazado');
    assert.deepEqual((await db.query('select datos from laso_altas_pendientes order by creado desc limit 1')).rows[0].datos,{...datos,telefono:'3510000123'});
+  });
+  await t.test('evento recibido antes del borrador actual no lo reemplaza aunque conozca su UUID',async()=>{
+   for(const nueva of [false,true]){
+    await limpiar();await evento('atrasado');await evento('vigente');
+    await db.exec("update bot_borradores set recibido_en=clock_timestamp()-interval '1 minute' where evento_id='atrasado'");
+    const actual=await guardar('vigente');assert.equal(actual.estado,'preparado');
+    const antes=(await db.query('select * from laso_altas_pendientes')).rows;
+    const r=await guardar('atrasado',actual.id,nueva,{...datos,nombre:'Anterior'},'abcdef02');
+    assert.equal(r.estado,'reemplazado');
+    assert.deepEqual((await db.query('select * from laso_altas_pendientes')).rows,antes);
+    // El reintento exacto del evento que originó la cabeza conserva idempotencia.
+    assert.deepEqual(await guardar('vigente'),actual);
+   }
   });
   await t.test('alta nueva también compara la revisión y no revive cancelaciones',async()=>{
    await limpiar();await evento('uno');const r=await guardar('uno');await evento('dos');
