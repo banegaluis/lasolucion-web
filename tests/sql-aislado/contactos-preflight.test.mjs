@@ -22,5 +22,20 @@ test('preflight no confunde funciones ausentes, sobrecargas ni permisos público
   assert.equal((await revisar())['public.laso_confirmar_cliente(text,integer,text):ejecucion_privada'],false);
   await db.exec('alter function laso_confirmar_cliente(text,integer,text) security definer');
   assert.equal((await revisar())['public.laso_confirmar_cliente(text,integer,text):invoker'],false);
+  const cas='public.laso_reemplazar_borrador_cliente(text,integer,text,uuid,boolean,jsonb,text)';
+  assert.equal((await revisar())[cas+':existe'],false);
+  await db.exec(`create function laso_reemplazar_borrador_cliente(text) returns jsonb language sql as $$select '{}'::jsonb$$;`);
+  assert.equal((await revisar())[cas+':existe'],false);
+  await db.exec(`create function ${cas} returns jsonb language sql security invoker as $$select '{}'::jsonb$$;`);
+  r=await revisar();assert.equal(r[cas+':existe'],true);assert.equal(r[cas+':search_path_vacio'],false);assert.equal(r[cas+':ejecucion_privada'],false);
+  await db.exec(`alter function ${cas} set search_path to public;`);
+  assert.equal((await revisar())[cas+':search_path_vacio'],false);
+  await db.exec(`alter function ${cas} set search_path to '';
+   revoke all on function ${cas} from public,anon,authenticated;
+   grant execute on function ${cas} to service_role;
+   grant select(id) on laso_altas_pendientes to service_role;`);
+  r=await revisar();assert.equal(r[cas+':search_path_vacio'],true);assert.equal(r[cas+':ejecucion_privada'],true);assert.equal(r.lectura_revision_borrador,true);
+  await db.exec(`grant execute on function ${cas} to authenticated;revoke select(id) on laso_altas_pendientes from service_role;`);
+  r=await revisar();assert.equal(r[cas+':ejecucion_privada'],false);assert.equal(r.lectura_revision_borrador,false);
  }finally{await db.close();}
 });
