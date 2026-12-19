@@ -12,6 +12,7 @@ const pruebas=[
  'tests/sql-aislado/contacto-conflicto-insert.test.mjs',
  'tests/sql-aislado/contactos-unicos-propuesta.test.mjs',
  'tests/sql-aislado/escrituras-coordinadas.test.mjs',
+ 'tests/sql-aislado/borrador-cas.test.mjs',
  'tests/sql-aislado/contacto-sin-domicilio.test.mjs',
  'tests/sql-aislado/cliente-exacto.test.mjs',
  'tests/sql-aislado/domicilio-sesion.test.mjs',
