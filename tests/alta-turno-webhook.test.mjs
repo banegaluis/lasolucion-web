@@ -26,6 +26,10 @@ test('alta con turno pendiente por receptor firmado y transcripción sintética'
   if(u.pathname.endsWith('/rpc/laso_reemplazar_borrador_cliente')){
    assert.equal(q.p_base,alta?.id||null);
    if(estadoBorrador==='fallo')return Response.json({error:'local'},{status:503});
+   if(estadoBorrador==='ausente')return Response.json({code:'PGRST202'},{status:404});
+   if(estadoBorrador==='codigo_distinto')return Response.json({estado:'preparado',id:'sintetico',codigo:q.p_codigo==='abcdef01'?'abcdef02':'abcdef01'});
+   if(estadoBorrador==='sin_identidad')return Response.json({estado:'preparado',codigo:q.p_codigo});
+   if(estadoBorrador==='respuesta_vacia')return Response.json(null);
    if(estadoBorrador)return Response.json({estado:estadoBorrador});
    alta={id:crypto.randomUUID(),datos:q.p_datos,codigo:q.p_codigo,version_acceso:version,creado:new Date().toISOString()};
    if(cambioTrasBorrador==='revocar')permitido=false;
@@ -72,15 +76,20 @@ test('alta con turno pendiente por receptor firmado y transcripción sintética'
    assert.deepEqual(sesion,copia);
   }
   // Un conflicto o una RPC ausente/fallida no publican un nuevo código ni cancelan el alta.
-  for(const estado of ['reemplazado','vencido','denegado','evento_reutilizado','fallo']){
+  for(const estado of ['reemplazado','vencido','denegado','evento_reutilizado','fallo','ausente','codigo_distinto','sin_identidad','respuesta_vacia'])for(const audio of [false,true]){
    await http('Laso, cargame a Rita Prueba, teléfono 3510000123');
    const antes=structuredClone(alta),n=confirmaciones;estadoBorrador=estado;
-   await http('teléfono: 3510000124');
+   await http('teléfono: 3510000124',{audio});
    assert.deepEqual(alta,antes);assert.equal(confirmaciones,n);assert.deepEqual(sesion,copia);
    assert.doesNotMatch(replies.at(-1),/CONFIRMAR ALTA|Cliente guardado|Cliente pendiente/);
-   await http('Cancelar alta');assert.deepEqual(alta,antes);
+   await http('Cancelar alta',{audio});assert.deepEqual(alta,antes);
    assert.doesNotMatch(replies.at(-1),/Descarté|CONFIRMAR ALTA/);
    estadoBorrador=null;
+   // Recuperada la dependencia, el siguiente evento puede corregir sin perder el turno.
+   await http('teléfono: 3510000124',{audio});
+   assert.equal(alta.datos.nombre,antes.datos.nombre);
+   assert.equal(alta.datos.telefono,'3510000124');assert.notEqual(alta.codigo,antes.codigo);
+   assert.ok(replies.at(-1).includes(alta.codigo));assert.equal(confirmaciones,n);assert.deepEqual(sesion,copia);
   }
   // Rechazos del CRM no consumen ni reescriben el borrador en el receptor.
   for(const estado of ['cliente_existente','incompleto','vencido','no_autorizado']){
