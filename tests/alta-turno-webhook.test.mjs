@@ -30,8 +30,9 @@ test('alta con turno pendiente por receptor firmado y transcripción sintética'
    if(estadoBorrador==='codigo_distinto')return Response.json({estado:'preparado',id:'sintetico',codigo:q.p_codigo==='abcdef01'?'abcdef02':'abcdef01'});
    if(estadoBorrador==='sin_identidad')return Response.json({estado:'preparado',codigo:q.p_codigo});
    if(estadoBorrador==='respuesta_vacia')return Response.json(null);
-   if(estadoBorrador)return Response.json({estado:estadoBorrador});
+   if(estadoBorrador&&estadoBorrador!=='respuesta_perdida')return Response.json({estado:estadoBorrador});
    alta={id:crypto.randomUUID(),datos:q.p_datos,codigo:q.p_codigo,version_acceso:version,creado:new Date().toISOString()};
+   if(estadoBorrador==='respuesta_perdida')throw new TypeError('Fallo de transporte sintético después de persistir');
    if(cambioTrasBorrador==='revocar')permitido=false;
    if(cambioTrasBorrador==='version')version++;
    return Response.json({estado:'preparado',id:alta.id,codigo:alta.codigo});
@@ -90,6 +91,27 @@ test('alta con turno pendiente por receptor firmado y transcripción sintética'
    assert.equal(alta.datos.nombre,antes.datos.nombre);
    assert.equal(alta.datos.telefono,'3510000124');assert.notEqual(alta.codigo,antes.codigo);
    assert.ok(replies.at(-1).includes(alta.codigo));assert.equal(confirmaciones,n);assert.deepEqual(sesion,copia);
+  }
+  // Una respuesta perdida puede dejar borrador persistido; no equivale a ausencia de escritura.
+  for(const audio of [false,true]){
+   await http('Laso, cargame a Rita Prueba, teléfono 3510000123');
+   const anterior=structuredClone(alta),n=confirmaciones;
+   const id='wamid.perdida.'+(++seq);estadoBorrador='respuesta_perdida';
+   await http('teléfono: 3510000124',{audio,id});
+   const persistido=structuredClone(alta);
+   assert.notEqual(persistido.id,anterior.id);assert.equal(persistido.datos.telefono,'3510000124');
+   assert.doesNotMatch(replies.at(-1),/CONFIRMAR ALTA|Cliente guardado/);
+   assert.equal(replies.at(-1).includes(persistido.codigo),false);
+   assert.equal(confirmaciones,n);assert.deepEqual(sesion,copia);
+   estadoBorrador=null;
+   const respuestas=replies.length;
+   await http('teléfono: 3510000124',{audio,id});
+   assert.deepEqual(alta,persistido);assert.equal(replies.length,respuestas);
+   await http('CONFIRMAR ALTA '+anterior.codigo);assert.equal(confirmaciones,n);
+   await http('teléfono: 3510000125',{audio});
+   assert.equal(alta.datos.nombre,persistido.datos.nombre);assert.equal(alta.datos.telefono,'3510000125');
+   assert.notEqual(alta.codigo,persistido.codigo);assert.ok(replies.at(-1).includes(alta.codigo));
+   assert.equal(confirmaciones,n);assert.deepEqual(sesion,copia);
   }
   // Rechazos del CRM no consumen ni reescriben el borrador en el receptor.
   for(const estado of ['cliente_existente','incompleto','vencido','no_autorizado']){
