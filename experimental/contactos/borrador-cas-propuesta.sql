@@ -35,6 +35,10 @@ BEGIN
  AND perfil_id=a.perfil_id AND version_acceso=a.version ORDER BY creado DESC,id DESC LIMIT 1 FOR UPDATE;
  SELECT * INTO r FROM public.laso_altas_pendientes WHERE evento_id=p_evento
  AND acceso_id=a.acceso_id AND perfil_id=a.perfil_id AND version_acceso=a.version LIMIT 1;
+ -- Las lecturas o bloqueos pueden consumir el plazo: no conservar la hora previa.
+ instante:=clock_timestamp();
+ IF e.recibido_en<instante-interval '30 minutes'
+ THEN RETURN jsonb_build_object('estado','evento_invalido'); END IF;
  IF FOUND THEN
   -- Nunca volver a presentar un resumen viejo como vigente.
   IF r.id IS DISTINCT FROM b.id OR r.cliente_id IS NOT NULL OR r.orden_id IS NOT NULL
@@ -58,6 +62,12 @@ BEGIN
  -- aunque haya leído su UUID al reanudarse. Los reintentos exactos ya se trataron arriba.
  IF b.id IS NOT NULL AND e.recibido_en<b.creado
  THEN RETURN jsonb_build_object('estado','reemplazado'); END IF;
+ -- Revalidación final, también tras consultar posibles colisiones de código.
+ instante:=clock_timestamp();
+ IF e.recibido_en<instante-interval '30 minutes'
+ THEN RETURN jsonb_build_object('estado','evento_invalido'); END IF;
+ IF NOT p_nueva AND b.creado<instante-interval '30 minutes'
+ THEN RETURN jsonb_build_object('estado','vencido'); END IF;
  INSERT INTO public.laso_altas_pendientes(evento_id,acceso_id,perfil_id,version_acceso,datos,codigo,creado)
  VALUES(p_evento,a.acceso_id,a.perfil_id,a.version,p_datos,p_codigo,instante) RETURNING id INTO nuevo;
  RETURN jsonb_build_object('estado','preparado','id',nuevo,'codigo',p_codigo);

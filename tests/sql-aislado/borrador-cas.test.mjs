@@ -110,6 +110,29 @@ test('CAS experimental de borradores; ejecución secuencial aislada',async t=>{
     try{await assert.rejects(db.exec("select public.laso_reemplazar_borrador_cliente('',1,'',null,true,'{}','abcdef01')"),e=>e.code==='42501');}finally{await db.exec('reset role');}
    }
   });
+  await t.test('demora de lectura no extiende vigencia del evento ni del borrador',async()=>{
+   for(const caso of ['evento','borrador']){
+    await limpiar();await evento('uno');const base=await guardar('uno');await evento('dos');
+    await db.exec('begin');
+    try{
+     // Retraso local mediante política de la fixture: no simula bloqueos multiconexión.
+     await db.exec(`create function public.demora_cas_local() returns boolean language plpgsql as $$begin perform pg_sleep(0.8);return true;end$$;
+      alter table laso_altas_pendientes enable row level security;
+      create policy demora_lectura on laso_altas_pendientes for select to service_role using(public.demora_cas_local());
+      create policy permite_bloqueo on laso_altas_pendientes for update to service_role using(true);
+      create policy permite_insert on laso_altas_pendientes for insert to service_role with check(true);
+      grant insert(evento_id,acceso_id,perfil_id,version_acceso,datos,codigo,creado) on laso_altas_pendientes to service_role;`);
+     if(caso==='evento')await db.exec("update laso_altas_pendientes set creado=clock_timestamp()-interval '31 minutes';update bot_borradores set recibido_en=clock_timestamp()-interval '30 minutes'+interval '0.5 seconds' where evento_id='dos'");
+     else await db.exec("update laso_altas_pendientes set creado=clock_timestamp()-interval '30 minutes'+interval '0.5 seconds'");
+     const antes=(await db.query('select * from laso_altas_pendientes')).rows;
+     await db.exec('set role service_role');
+     let r;
+     try{r=await guardar('dos',base.id,caso==='evento',{...datos,telefono:'3510000123'},'abcdef02');}finally{await db.exec('reset role');}
+     assert.equal(r.estado,caso==='evento'?'evento_invalido':'vencido');
+     assert.deepEqual((await db.query('select * from laso_altas_pendientes')).rows,antes);
+    }finally{await db.exec('reset role;rollback');}
+   }
+  });
   await t.test('reversión elimina solo función y conserva borradores',async()=>{
    await limpiar();await evento('uno');await guardar('uno');
    const antes=(await db.query('select * from laso_altas_pendientes')).rows;
