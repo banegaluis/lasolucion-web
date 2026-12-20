@@ -26,6 +26,8 @@ test('concurrencia de contactos CRM y Laso en PostgreSQL local',async t=>{
   async function connect(name){const c=new pg.Client({host:root,user:'laso_local',database:'postgres',application_name:name,statement_timeout:10000});await c.connect();clients.push(c);return c;}
   const admin=await connect('control'),a=await connect('confirmacion-a'),b=await connect('confirmacion-b');
   await admin.query(await readFile(new URL('./contactos-esquema.sql',import.meta.url),'utf8'));
+  await admin.query('alter table laso_altas_pendientes add column evento_id text not null default gen_random_uuid()::text unique;alter table laso_altas_pendientes add unique(codigo)');
+  await admin.query(await readFile(new URL('../../experimental/contactos/borrador-cas-propuesta.sql',import.meta.url),'utf8'));
   await admin.query(await readFile(new URL('../../experimental/contactos/confirmar-cliente-sin-domicilio.sql',import.meta.url),'utf8'));
   if(propuesta)await admin.query(await readFile(new URL('../../experimental/contactos/telefonos-unicos-propuesta.sql',import.meta.url),'utf8'));
   if(coordinada)await admin.query(await readFile(new URL('../../experimental/contactos/escrituras-coordinadas-propuesta.sql',import.meta.url),'utf8'));
@@ -50,6 +52,38 @@ test('concurrencia de contactos CRM y Laso en PostgreSQL local',async t=>{
    await preparar();await a.query('begin');const primero=await confirmar(a);
    const pendiente=confirmar(b);await esperarBloqueo('confirmacion-b');await a.query('commit');
    assert.equal(primero.estado,'registrado');assert.deepEqual(await pendiente,primero);assert.equal(await contar(),1);
+  });
+  async function prepararCorreccion(){
+   await preparar();
+   const base=(await admin.query('select id,datos from laso_altas_pendientes')).rows[0];
+   await admin.query("insert into bot_borradores(evento_id,acceso_id,perfil_id,version_acceso,numero,tipo,texto) values('editar',$1,$2,1,'+5493512143961','texto','teléfono: 3510000124')",[acceso,perfil]);
+   return c=>c.query("select laso_reemplazar_borrador_cliente('+5493512143961',1,'editar',$1,false,$2,'abcdef13') r",[base.id,{...base.datos,telefono:'3510000124'}]).then(r=>r.rows[0].r);
+  }
+  await t.test('corrección sin commit bloquea confirmación; commit invalida el código anterior',async()=>{
+   const corregir=await prepararCorreccion();await a.query('begin');
+   const cambio=await corregir(a);assert.equal(cambio.estado,'preparado');
+   const pendiente=confirmar(b).then(value=>({value}),error=>({error}));
+   try{await esperarBloqueo('confirmacion-b');}finally{await a.query('commit');}
+   const resultado=await pendiente;assert.equal(resultado.error,undefined);
+   assert.ok(['vencido','confirmacion_invalida'].includes(resultado.value?.estado));assert.equal(await contar(),0);
+   assert.equal((await admin.query('select codigo from laso_altas_pendientes order by creado desc limit 1')).rows[0].codigo,'abcdef13');
+  });
+  await t.test('confirmación sin commit bloquea corrección; no se edita un alta consumida',async()=>{
+   const corregir=await prepararCorreccion();await a.query('begin');
+   const registrado=await confirmar(a);assert.equal(registrado.estado,'registrado');
+   const pendiente=corregir(b).then(value=>({value}),error=>({error}));
+   try{await esperarBloqueo('confirmacion-b');}finally{await a.query('commit');}
+   const resultado=await pendiente;assert.equal(resultado.error,undefined);assert.equal(resultado.value?.estado,'vencido');
+   assert.equal(await contar(),1);
+   assert.equal((await admin.query("select count(*)::int n from laso_altas_pendientes where codigo='abcdef13'")).rows[0].n,0);
+  });
+  await t.test('rollback de corrección permite confirmar el borrador original una sola vez',async()=>{
+   const corregir=await prepararCorreccion();await a.query('begin');assert.equal((await corregir(a)).estado,'preparado');
+   const pendiente=confirmar(b).then(value=>({value}),error=>({error}));
+   try{await esperarBloqueo('confirmacion-b');}finally{await a.query('rollback');}
+   const resultado=await pendiente;assert.equal(resultado.error,undefined);assert.equal(resultado.value?.estado,'registrado');
+   assert.deepEqual(await confirmar(b),resultado.value);assert.equal(await contar(),1);
+   assert.equal((await admin.query('select count(*)::int n from laso_altas_pendientes')).rows[0].n,1);
   });
   await t.test('insert del CRM sin commit y confirmación Laso no duplican teléfono',async()=>{
    await preparar();await a.query('begin');
