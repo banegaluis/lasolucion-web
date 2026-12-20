@@ -19,7 +19,7 @@ test('alta independiente conserva el borrador de turno sin confirmarlo',async t=
   llamadas.push({r,p});
   if(r==='rpc/laso_agenda_conversar'){assert.equal(p.p_accion,'leer');return {estado:'ok',sesion};}
   if(r==='rpc/laso_reemplazar_borrador_cliente'){assert.equal(p.p_base,alta?.id||null);alta={id:crypto.randomUUID(),datos:p.p_datos,codigo:p.p_codigo,creado:new Date().toISOString()};return {estado:'preparado',id:alta.id,codigo:alta.codigo};}
-  if(r==='rpc/laso_confirmar_cliente'){confirmaciones++;return {estado:'registrado',cliente_id:'cliente-sintetico'};}
+  if(r==='rpc/laso_confirmar_cliente'){confirmaciones++;return {estado:'registrado',cliente_id:'00000000-0000-4000-8000-000000000001'};}
   throw Error('Operación inesperada: '+r);
  };
  try{
