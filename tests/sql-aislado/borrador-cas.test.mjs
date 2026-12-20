@@ -140,5 +140,25 @@ test('CAS experimental de borradores; ejecución secuencial aislada',async t=>{
    assert.deepEqual((await db.query('select * from laso_altas_pendientes')).rows,antes);
    assert.equal((await db.query("select to_regprocedure('public.laso_reemplazar_borrador_cliente(text,integer,text,uuid,boolean,jsonb,text)') f")).rows[0].f,null);
   });
+  await t.test('reinstalar tras reversión conserva identidad, idempotencia y permisos privados',async()=>{
+   const antes=(await db.query('select * from laso_altas_pendientes')).rows;
+   assert.equal(antes.length,1);
+   await db.exec(await leer('../../experimental/contactos/borrador-cas-propuesta.sql'));
+   const permisos=(await db.query("select prosecdef,has_function_privilege('anon',oid,'execute') anon,has_function_privilege('authenticated',oid,'execute') autenticado,has_function_privilege('service_role',oid,'execute') servicio from pg_proc where proname='laso_reemplazar_borrador_cliente'")).rows[0];
+   assert.deepEqual(permisos,{prosecdef:false,anon:false,autenticado:false,servicio:true});
+   await db.exec('set role service_role');
+   try{
+    const repetido=await guardar('uno');
+    assert.equal(repetido.estado,'preparado');
+    assert.equal(repetido.id,antes[0].id);
+    assert.equal(repetido.codigo,antes[0].codigo);
+   }finally{await db.exec('reset role');}
+   assert.deepEqual((await db.query('select * from laso_altas_pendientes')).rows,antes);
+   for(const rol of ['anon','authenticated']){
+    await db.exec('set role '+rol);
+    try{await assert.rejects(db.exec("select public.laso_reemplazar_borrador_cliente('',1,'uno',null,true,'{}','abcdef01')"),e=>e.code==='42501');}finally{await db.exec('reset role');}
+   }
+   assert.deepEqual((await db.query('select (select count(*)::int from clientes) clientes,(select count(*)::int from ordenes) ordenes')).rows[0],{clientes:0,ordenes:0});
+  });
  }finally{await db.close();}
 });
