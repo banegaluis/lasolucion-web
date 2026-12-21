@@ -50,3 +50,15 @@ test('manifiesto ambiguo o malformado no permite restaurar', () => {
   assert.throws(() => prepararRestauracion(ctx, [rows[0]], manifest, reviewed), /Manifiesto inválido/);
  }
 });
+test('la revisión queda vinculada al contenido exacto y no altera las entradas', () => {
+ const recuperados = structuredClone(rows);
+ const manifiesto = structuredClone(rows);
+ const revisados = [JSON.stringify(rows[0])];
+ const originales = structuredClone({recuperados, manifiesto, revisados});
+ for (const cambio of [{texto: 'Texto sintético corregido'}, {version: 2}, {tipo: 'alias'}]) {
+  const cambiado = {...recuperados[0], ...cambio};
+  assert.deepEqual(prepararRestauracion(ctx, [cambiado], [cambiado], revisados), []);
+ }
+ assert.deepEqual(prepararRestauracion(ctx, recuperados, manifiesto, revisados), [rows[0]]);
+ assert.deepEqual({recuperados, manifiesto, revisados}, originales);
+});

@@ -21,3 +21,7 @@ Se reprodujeron dos fallos con pruebas nuevas antes de corregir: una selección 
 El manifiesto sigue siendo responsabilidad del futuro adaptador autorizado: no debe derivarse del archivo, debe pertenecer al administrador autenticado y debe revalidarse de forma transaccional antes de cualquier restauración SQL. El control local no sustituye permisos del servidor ni prueba concurrencia. El rechazo por falta de manifiesto no debe relajarse para recuperar una copia antigua.
 
 Verificación independiente de metadatos: Supabase ACTIVE_HEALTHY; whatsapp-interno v64 ACTIVE, hash ea3fe0dd7839266482745beadc2316d1d253753aaa093462153c165924c65200. Este cambio experimental no se desplegó. La candidata alta → turno permanece pendiente de validación de concurrencia y de sus dependencias SQL; esta revisión no acredita funcionamiento real de WhatsApp.
+
+## Revisión exacta — 20/12/2026
+
+Se añadió una regresión sintética: una revisión del contenido anterior no autoriza una selección cuyo texto, versión o tipo cambió, incluso si el manifiesto actual coincide con ese nuevo contenido. Se comprobó también que seleccionar no modifica las entradas. `node --test tests/memoria/respaldo.test.mjs`: ocho pruebas aprobadas, cero fallos u omisiones. Solo pruebas y documentación; no cambia la implementación ni activa el respaldo. No se repitió la suite completa de la candidata de altas.
