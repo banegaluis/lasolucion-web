@@ -125,5 +125,35 @@ test('confirmación de contacto sin domicilio en PostgreSQL aislado',async t=>{
  await t.test('roles públicos no pueden ejecutar confirmación',async()=>{
   const r=(await db.query("select has_function_privilege('anon','laso_confirmar_cliente(text,integer,text)','EXECUTE') anon,has_function_privilege('authenticated','laso_confirmar_cliente(text,integer,text)','EXECUTE') auth")).rows[0];assert.deepEqual(r,{anon:false,auth:false});
  });
+ await t.test('restaurar RPC anterior conserva alta consumida y borrador pendiente; reinstalar no duplica',async()=>{
+  await preparar();
+  const confirmado=await confirmar();
+  const snapshot=async()=>(await db.query('select * from laso_altas_pendientes order by id')).rows;
+  const consumido=await snapshot();
+  const anterior=await readFile(new URL('../../supabase/propuestas/cliente-confirmacion-exacta.sql',import.meta.url),'utf8');
+  const candidata=await readFile(new URL('../../experimental/contactos/confirmar-cliente-sin-domicilio.sql',import.meta.url),'utf8');
+  await db.exec(anterior);
+  assert.deepEqual(await snapshot(),consumido);
+  assert.deepEqual(await confirmar(),confirmado);
+  assert.deepEqual(await contar(),{clientes:1,direcciones:0,ordenes:0});
+  await preparar();
+  const pendiente=await snapshot();
+  assert.equal((await confirmar()).estado,'incompleto');
+  assert.deepEqual(await snapshot(),pendiente);
+  for(const texto of ['si','confirmo','CONFIRMAR ALTA 00000000']){
+   await db.query('update bot_borradores set texto=$1',[texto]);
+   assert.equal((await confirmar()).estado,'confirmacion_invalida');
+  }
+  assert.deepEqual(await contar(),{clientes:0,direcciones:0,ordenes:0});
+  const permisos=(await db.query("select prosecdef,has_function_privilege('anon',oid,'EXECUTE') anon,has_function_privilege('authenticated',oid,'EXECUTE') auth,has_function_privilege('service_role',oid,'EXECUTE') servicio from pg_proc where oid='public.laso_confirmar_cliente(text,integer,text)'::regprocedure")).rows[0];
+  assert.deepEqual(permisos,{prosecdef:false,anon:false,auth:false,servicio:true});
+  await db.exec(candidata);
+  assert.deepEqual(await snapshot(),pendiente);
+  await db.exec("update bot_borradores set texto='CONFIRMAR ALTA abcdef12'");
+  const recuperado=await confirmar();
+  assert.equal(recuperado.estado,'registrado');
+  assert.deepEqual(await confirmar(),recuperado);
+  assert.deepEqual(await contar(),{clientes:1,direcciones:0,ordenes:0});
+ });
  }finally{await db.close();}
 });
