@@ -30,6 +30,12 @@ Pruebas: `node --test tests/memoria/listas-revision.test.mjs tests/memoria/respa
 
 Supabase saludable y receptor v64 ACTIVE verificados el 21/12, sin despliegue. Alta → turno sigue pendiente de concurrencia multiconexión y dependencias SQL; este trabajo independiente no levanta ese bloqueo.
 
+### Integración SQL aislada — 21/12/2026
+
+La regresión de memoria ahora recorre parser → RPC SQL → filas de listas → preparación para revisión, tanto con el snapshot de la RPC desplegada como con la propuesta. Crea dos elementos sintéticos, marca el segundo comprado y quita el primero. Comprueba que SQL e historial conservan el texto quitado, pero la proyección contiene exclusivamente el segundo elemento y no altera ninguna fila. No lee listas de producción.
+
+`node --test tests/sql-aislado/memoria.test.mjs tests/memoria/listas-revision.test.mjs tests/memoria/respaldo.test.mjs`: **59 pruebas aprobadas**, cero fallos/omitidas. Incluye las regresiones existentes de permisos/RLS y rollback del fixture. Algunas pruebas reproducen limitaciones conocidas de la RPC desplegada; que pasen no certifica esa RPC como libre de defectos. No acredita concurrencia multiconexión, descarga CRM ni restauración SQL completa. Sigue sin existir adaptador de autorización/versionado de servidor; no se habilitó el respaldo.
+
 Verificación independiente de metadatos: Supabase ACTIVE_HEALTHY; whatsapp-interno v64 ACTIVE, hash ea3fe0dd7839266482745beadc2316d1d253753aaa093462153c165924c65200. Este cambio experimental no se desplegó. La candidata alta → turno permanece pendiente de validación de concurrencia y de sus dependencias SQL; esta revisión no acredita funcionamiento real de WhatsApp.
 
 ## Revisión exacta — 20/12/2026
