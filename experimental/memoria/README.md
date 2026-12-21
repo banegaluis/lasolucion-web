@@ -20,6 +20,16 @@ Se reprodujeron dos fallos con pruebas nuevas antes de corregir: una selección 
 
 El manifiesto sigue siendo responsabilidad del futuro adaptador autorizado: no debe derivarse del archivo, debe pertenecer al administrador autenticado y debe revalidarse de forma transaccional antes de cualquier restauración SQL. El control local no sustituye permisos del servidor ni prueba concurrencia. El rechazo por falta de manifiesto no debe relajarse para recuperar una copia antigua.
 
+## Preparación de listas para revisión — 21/12/2026
+
+`listas-revision.mjs` agrega una proyección pura del esquema de listas inspeccionado: recibe filas ya autorizadas y una selección explícita de IDs; devuelve exclusivamente id, tipo y texto JSON con nombre e items. Conserva elementos `pendiente` y `comprado`, excluye `quitado` y rechaza estados desconocidos. No copia clave, fechas, perfil, historial ni campos extra. No modifica entradas, no hace red, no consulta tablas y no importa todo por defecto. Mezclas de propietarios, IDs repetidos o ausentes, roles no administradores y selecciones malformadas fallan cerrados. Los límites se rechazan sin truncar.
+
+Es una vista previa programática, no un exportador conectado ni una autorización de servidor. El esquema actual no tiene los campos elegido/vigente/version del formato de respaldo. Esta proyección deliberadamente no los fabrica ni convierte updated_at en versión: su resultado directo es rechazado por crearRespaldo. Falta el mecanismo autorizado de revisión/versionado vigente, además de la descarga CRM y restauración SQL aislada. No usar un contador fijo ni asignar automáticamente esos campos para conectar ambos módulos.
+
+Pruebas: `node --test tests/memoria/listas-revision.test.mjs tests/memoria/respaldo.test.mjs`: **14 aprobadas**, cero fallos/omitidas. Cubren selección, exclusión de quitados, listas vacías, integridad del origen, roles/propietarios, límites y regresiones de cifrado/recuperación local. No se usaron listas reales; no se afirma respaldo activo. El texto libre seleccionado requiere revisión humana para excluir secretos, chats o Caja: la proyección solo excluye campos y estados, no interpreta semánticamente el texto.
+
+Supabase saludable y receptor v64 ACTIVE verificados el 21/12, sin despliegue. Alta → turno sigue pendiente de concurrencia multiconexión y dependencias SQL; este trabajo independiente no levanta ese bloqueo.
+
 Verificación independiente de metadatos: Supabase ACTIVE_HEALTHY; whatsapp-interno v64 ACTIVE, hash ea3fe0dd7839266482745beadc2316d1d253753aaa093462153c165924c65200. Este cambio experimental no se desplegó. La candidata alta → turno permanece pendiente de validación de concurrencia y de sus dependencias SQL; esta revisión no acredita funcionamiento real de WhatsApp.
 
 ## Revisión exacta — 20/12/2026
