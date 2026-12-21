@@ -1,10 +1,11 @@
 # Estado de candidata alta → turno — 21/12/2026
 
-Revisión probada: `7451fa0c07a8b28ea143dd702e5b22b81b87748d`, rama `feat/contacto-sin-domicilio-20261212`.
+Revisión probada: `c90766f02b48076fd8a59e636bf0edc838e43302`, rama `feat/contacto-sin-domicilio-20261212`.
 
 ## Evidencia disponible
 
-- `node scripts/probar-candidata-alta.mjs`: salida 0, 197 pruebas aprobadas, cero fallos, cancelaciones y omisiones. Ejecutado el 21/12/2026; 7824 ms informados por Node.
+- `node scripts/probar-candidata-alta.mjs`: salida 0, 198 pruebas aprobadas, cero fallos, cancelaciones y omisiones. Ejecutado el 21/12/2026; 8075 ms informados por Node. Sustituye el resultado anterior de 197 pruebas e incluye la reversión de confirmación sin perder borradores ni duplicar clientes.
+- `node --test tests/sql-aislado/memoria.test.mjs tests/memoria/listas-revision.test.mjs tests/memoria/respaldo.test.mjs`: 59 pruebas aprobadas, cero fallos/omisiones, 3614 ms. Es una suite separada con cobertura parcialmente compartida: no sumar sus conteos como pruebas únicas. Recorre parser → SQL aislado → revisión y excluye elementos quitados del contenido preparado.
 - Incluye receptor firmado con adaptadores interceptados, transcripción sintética, confirmación escrita, conservación del turno, respuestas incompletas, recuperación tras respuesta perdida, SQL aislado con PGlite y respaldo experimental.
 - El preflight real del 21/12/2026 dio 6 de 22 controles verdaderos. Los 16 restantes corresponden a tres RPC ausentes y un permiso de columna faltante; no son 16 incidentes independientes.
 - Supabase vuelto a verificar: `whatsapp-interno` v64 ACTIVE, SHA256 `ea3fe0dd7839266482745beadc2316d1d253753aaa093462153c165924c65200`. Esa función no contiene la candidata publicada en esta rama.
@@ -19,6 +20,7 @@ Revisión probada: `7451fa0c07a8b28ea143dd702e5b22b81b87748d`, rama `feat/contac
 
 ## Límites
 
-Las pruebas usan datos sintéticos; no acreditan recepción o entrega real de mensajes, concurrencia multiconexión ni disponibilidad funcional en producción. El respaldo sigue experimental, sin adaptador de autorización/descarga CRM ni restauración SQL integrada. No activar memoria o restaurar datos reales como parte de esta entrega.
+Las pruebas usan datos sintéticos; no acreditan recepción o entrega real de mensajes, concurrencia multiconexión ni disponibilidad funcional en producción. Algunas pruebas de memoria reproducen defectos conocidos del snapshot desplegado; pasar la suite no certifica que ese snapshot esté corregido. El respaldo sigue experimental, sin adaptador de autorización/descarga CRM ni restauración SQL integrada. La proyección de listas no inventa versión o vigencia y no se puede pasar directamente al cifrado como selección autorizada. No activar memoria o restaurar datos reales como parte de esta entrega.
 
 No se hicieron envíos reales, cambios de Meta, credenciales, número comercial, Caja ni datos reales durante esta validación. Esta actualización solo consolida evidencia; no cambia código ni repite pruebas.
+
