@@ -6,7 +6,7 @@ with requeridas(firma) as (values
  ('public.laso_preparar_turno_domicilio(text,integer,text,bigint,jsonb,jsonb)'),
  ('public.laso_confirmar_turno_domicilio(text,text,integer,text)')
 ), funciones as (
- select r.firma,p.oid,p.prosecdef,p.proconfig from requeridas r
+ select r.firma,p.oid,p.prosecdef,p.proconfig,p.prorettype,p.proretset from requeridas r
  left join pg_proc p on p.oid=to_regprocedure(r.firma)
 )
 select 'lectura_telefono_alternativo' control,
@@ -16,6 +16,8 @@ select 'lectura_revision_borrador',
  has_column_privilege('service_role','public.laso_altas_pendientes','id','SELECT')
 union all
 select firma||':existe',oid is not null from funciones
+union all
+select firma||':respuesta_jsonb_unica',coalesce(prorettype='jsonb'::regtype and not proretset,false) from funciones
 union all
 select firma||':invoker',coalesce(not prosecdef,false) from funciones
 union all

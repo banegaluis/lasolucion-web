@@ -12,11 +12,17 @@ test('preflight no confunde funciones ausentes, sobrecargas ni permisos público
   // Stubs exclusivamente para comprobar detección de firmas y privilegios, no comportamiento.
   await db.exec(`create function laso_confirmar_cliente(text) returns jsonb language sql as $$select '{}'::jsonb$$;`);
   assert.equal((await revisar())['public.laso_confirmar_cliente(text,integer,text):existe'],false);
+  for(const retorno of ['text','setof jsonb']){
+   await db.exec(`create function laso_confirmar_cliente(text,integer,text) returns ${retorno} language sql as $$select '{}'::${retorno==='text'?'text':'jsonb'}$$;`);
+   assert.equal((await revisar())['public.laso_confirmar_cliente(text,integer,text):respuesta_jsonb_unica'],false);
+   await db.exec('drop function laso_confirmar_cliente(text,integer,text)');
+  }
   await db.exec(`create function laso_confirmar_cliente(text,integer,text) returns jsonb language sql security invoker as $$select '{}'::jsonb$$;
    revoke all on function laso_confirmar_cliente(text,integer,text) from public,anon,authenticated;
    grant execute on function laso_confirmar_cliente(text,integer,text) to service_role;
    grant select(telefono_alternativo) on clientes to service_role;`);
   r=await revisar();assert.equal(r.lectura_telefono_alternativo,true);
+  assert.equal(r['public.laso_confirmar_cliente(text,integer,text):respuesta_jsonb_unica'],true);
   assert.equal(r['public.laso_confirmar_cliente(text,integer,text):ejecucion_privada'],true);
   await db.exec('grant execute on function laso_confirmar_cliente(text,integer,text) to anon');
   assert.equal((await revisar())['public.laso_confirmar_cliente(text,integer,text):ejecucion_privada'],false);
